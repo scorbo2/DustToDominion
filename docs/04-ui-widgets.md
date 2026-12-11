@@ -385,8 +385,8 @@ They are represented in `game_constants.py`:
 | `OPTIONS_SCREEN_BACKGROUND_IMAGE_IDS` | `( "graphics/screens/options_screen.png", "graphics/screens/options_screen.jpg", "graphics/screens/options_screen.jpeg" )` | List of background image resource IDs that can be displayed on the Options Screen (spec 13). |
 | `OPTIONS_SCREEN_MUSIC_IDS` | `( "audio/music/game_options.mp3", "audio/music/game_options.wav", "audio/music/game_options.ogg" )` | List of music track IDs that can be played on the Options Screen (spec 13). |
 | `OPTIONS_SCREEN_TEST_GAME_SFX` | `"audio/sfx/test_game_sfx.wav"` | Sample game sound effect for the options screen (spec 13). |
-| `OPTIONS_SCREEN_TEST_UI_SFX` | `"audio/sfx/test_ui_sfx.wav"` | Sample UI sound effect for the options screen (spec 13). |
-| `OPTIONS_SCREEN_TEST_SPEECH` | `"audio/sfx/test_speech.wav"` | Sample speech audio for the options screen (spec 13). |
+| `OPTIONS_SCREEN_TEST_UI_SFX` | `"audio/ui/test_ui_sfx.wav"` | Sample UI sound effect for the options screen (spec 13). |
+| `OPTIONS_SCREEN_TEST_SPEECH` | `"audio/speech/test_speech.wav"` | Sample speech audio for the options screen (spec 13). |
 
 This table is the canonical list of UI resource ids used by any UI spec doc in this project.
 Other spec docs must reference these constants by name, never by raw resource id string.

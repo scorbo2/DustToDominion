@@ -1,13 +1,16 @@
 ---
-description: Describes how the game loads resources (images, sound effects, music, etc.)
+description: Describes how the game loads resources (images, sound effects, music, etc.), and where those resources live (expected resource prefixes).
 status: active
 ---
 
 # Resource packaging
 
 The game needs to load resources from disk. Such resources include but are not limited to:
-- images for game objects (ships, asteroids, etc)
-- sound effects (either single-shot effects or effects designed for continuous looping)
+- fonts (TTF only)
+- themes (our own Json format)
+- sound effects (either looping or single-shot)
+- speech
+- images
 - music tracks
 
 The game will ship with certain "core" game resources as individual files in a `resources/`
@@ -43,7 +46,7 @@ be executed before the resource loader is invoked. So, the game's startup order 
 The following specific types of resources are loaded and tracked:
 - Images (PNG or JPG format)
 - Sound effects (WAV, OGG, or MP3 format)
-- Music tracks (WAV, OGG, or MP3 format)
+- Music (WAV, OGG, or MP3 format)
 - Text resources (plain text format in UTF-8)
 - Json resources
 - Fonts (TTF format)
@@ -53,6 +56,57 @@ A resource in any format other than those listed above is not considered valid.
 We will use these extensions to determine validity (case-sensitive):
 - `.png, .jpg, .jpeg, .wav, .ogg, .mp3, .txt, .json, .ttf`
 - any other extension (including case variants like `.JPG`) is not valid.
+
+### Resource prefixes
+
+A resource's initial Linux-style path components are known as its "prefix".
+In order to facilitate enumeration of related types of assets, we use
+fixed expected prefixes for resources based on their use in the game:
+
+- **sound effects (game)**: `audio/sfx/`
+- **sound effects (UI)**: `audio/ui/`
+- **speech**: `audio/speech/` (non-NPC speech clips)
+- **music**: `audio/music/`
+- **language support files**: `languages/`
+- **themes**: `themes/`
+- **fonts**: `fonts/`
+- **images**: `graphics/` (non-NPC and non-ship graphics)
+- **ships**: `ships/` (exact ship structure TBD; spec 15 already has a reasonable proposal)
+- **NPC files**: `npc/` (exact NPC structure specified in spec 17; amend that spec if needed)
+
+Speech and UI sound effects are tracked in memory as sound effects; the prefix
+is a discoverability convention only.
+
+Top-level resources are technically allowed but will effectively have no prefix,
+making them undiscoverable except by direct ID access.
+
+The trailing slash is part of the prefix! If the trailing slash were not considered,
+then a resource at `audio/musicbox/song.mp3` would be considered a music resource because
+it starts with `audio/music`. The trailing slash makes such accidental matches impossible.
+
+Prefixes are case-sensitive.
+
+Some resource types may allow nested subdirectories within the prefix. For example,
+storing themes in `themes/mythemes/favorites/red.json` is valid. Other resource types
+do not allow nesting (language support files, for example). This is not enforced at
+scan time; each id-listing helper defines its own nesting rules.
+
+Note: packaging a resource in the wrong directory is not strictly considered an error!
+For example: the user packages a `music.mp3` music track in the `themes` directory
+of a custom `resources.pak` file. The packaging tool will allow this, and ResourceLoader
+will load the resource and make it available. The consequence of ignoring the expected
+prefix is that the enumeration helper methods will not find the expected resource.
+
+Resources packaged in custom prefixes (example: `my/files/`) can be
+retrieved by direct ID access but will not be discoverable.
+
+Hard-coded resource ids in `game_constants.py` are composed from the
+prefix constants themselves (prefix + filename suffix), so the prefix
+half of every shipped id is correct by construction - the conformance
+pin remains the safety net for purpose-mapping drift.
+
+This document will maintain the master list of expected prefixes.
+Future spec documents can modify this list via a spec doc amendment.
 
 ### New error types
 
@@ -80,8 +134,8 @@ to the `resources/` directory. For example:
 
 - `resources/audio/sfx/boom.wav` is loaded and given an ID of `audio/sfx/boom.wav`.
 - `resources/LetterToMyGrandma.doc` is skipped because the extension is not supported (no log warning - silent skip).
-- `resources/graphics/ships/viper.png` is loaded and given an ID of `graphics/ships/viper.png`.
-- `resources/data/NPC_dialog/frank.txt` is loaded and given an ID of `data/NPC_dialog/frank.txt`.
+- `resources/graphics/asteroid_field_background.png` is loaded and given an ID of `graphics/asteroid_field_background.png`.
+- `resources/npc/Frank/dialog.txt` is loaded and given an ID of `npc/Frank/dialog.txt`.
 
 Once all resources from the `resources/` subdirectory are loaded, an identical search will be
 carried out for each `location` specified in the game configuration (if any). It is not an error
@@ -229,7 +283,7 @@ Example:
       "sha256": "bdef9a41b44f3cf99acce7532e665eb5ac40d247606c091bcb0ba3bac6d7e030"
     },
     {
-      "id": "graphics/ships/viper/viper.png",
+      "id": "graphics/asteroid_field_background.png",
       "sha256": "ee2adf428a0fac045ec2bac7955bef235213e9a53a0032e418b21b33996404f8"
     }
   ]
@@ -407,8 +461,8 @@ The `*.pak` format is just a renamed `zip` file with some extremely basic securi
 - Entry names must contain no path separators outside the expected tree! For example, an entry named `/etc/badfile.conf`
   should raise a `ResourceLoadError`. The "expected tree" is based on the containing resources directory. For example,
   packaging a directory called "myResources" should enumerate items whose IDs are paths relative to that directory.
-  So, packaging a directory `myResources` that contains a file `graphics/ship1/ship1.png` would result in a computed ID
-  of `graphics/ship1/ship1.png` for that resource (NOT `myResources/graphics/ship1/ship1.png`).
+  So, packaging a directory `myResources` that contains a file `graphics/asteroid_field_background.png` would result in a computed ID
+  of `graphics/asteroid_field_background.png` for that resource (NOT `myResources/graphics/asteroid_field_background.png`).
 
 ### Encryption
 
@@ -447,19 +501,13 @@ The packager tool needs access to the game code (at a minimum, `dtd/game_constan
 `src` directory on `sys.path` - this is acceptable. If the packager can benefit from reusing other game code instead
 of duplicating it, also acceptable. The packager is bundled with the game and is not intended to be a completely standalone tool.
 
-Note: add-on package authors control their own namespace, but it is recommended to create a directory structure that mirrors
-what the game itself uses:
-
-- `resources/audio/ui` - base directory for UI sound effects (clicks, cancels, etc.)
-- `resources/audio/sfx` - base directory for game sound effects (projectiles, explosions, etc.)
-- `resources/audio/music` - base directory for music
-- `resources/graphics` - base directory for images (game objects, backgrounds, etc.)
-- `resources/data` - base directory for miscellaneous data files.
-- `resources/fonts` - base directory for font files.
-
-The packager should then be invoked on the top-level `resources` directory, such that IDs like `audio/sfx/soundfile.wav` are
-computed. This is not a hard requirement - merely a recommendation so that resource IDs remain consistent. Neither the game
-nor the packager will complain if an audio resource is not contained within a directory named `audio`, for example. However, be aware that storing music resources in any directory other than `audio/music/` will result in larger memory overhead (the `Sound` object will be cached in memory instead of the raw audio bytes in that case - this is not an error, just wasted memory).
+Note: add-on package authors must follow the resource prefix pattern described in the
+"Resource prefixes" section in order for their resources to be discoverable. Neither
+the packager tool nor the ResourceLoader will complain if a resource has the wrong prefix,
+but the resource in question may become effectively invisible to the game code. However,
+be aware that storing music resources in any directory other than `audio/music/` will
+result in larger memory overhead (the `Sound` object will be cached in memory instead
+of the raw audio bytes in that case - this is not an error, just wasted memory).
 
 Note: invalid resources cannot be packaged! The packager tool ensures that each found resource is loadable
 before packaging it. The first found resource that cannot be successfully parsed logs an error to stderr
@@ -499,6 +547,13 @@ Notes for font validation:
 - `pygame.font.Font(io.BytesIO(b"garbage"),24)` silently falls back to the default system font with no exception.
   Attempting to access `.style_name` on that poisoned Font object can segfault the entire process.
   So, a magic-number header check will have to suffice: TTF files begin with `\x00\x01\x00\x00`.
+
+## Open questions
+
+1. What is the exact on-disk representation of an NPC? **Resolved**: spec 17 already specifies this.
+   A future amendment to spec 17 can adjust as needed. The `npc/` prefix will be used for all NPCs.
+2. What is the exact on-disk representation of a ship? **Resolved**: spec 15 contains a reasonable proposal.
+   A future amendment to spec 15 can adjust as needed. The `ships/` prefix will be used for all ships.
 
 ## Testing
 
@@ -576,6 +631,16 @@ Notes for font validation:
     allocation, say): no raise; the raw surface is returned uncached, and the log records the actual
     SDL error at warning level rather than the "no video mode" startup diagnosis (added 2026-10-28,
     spec 03 dev stage 11).
+- every hard-coded resource id in `game_constants.py` (`UI_SFX_HOVER`, `UI_SFX_ACCEPT`, `UI_DEFAULT_FONT`,
+  `UI_DEFAULT_LANGUAGE`, `REQUIRED_RESOURCE_IDS`, `TITLE_SCREEN_MUSIC_IDS`, `TITLE_SCREEN_BACKGROUND_IMAGE_IDS`,
+  `OPTIONS_SCREEN_*`) carries the sanctioned prefix for its purpose (the test has an explicit
+  mapping of constant to expected prefix).
+- the registry contents match this doc's list of sanctioned prefixes. Follow the `REQUIRED_RESOURCE_IDS`
+  precedent from `test_resource_loader.py`: capture shipped value at import, assert equality
+  against the doc's list.
+- a resource loaded with an unrecognized prefix is still accessible via direct ID access. Example:
+  `wrong/prefix/mytheme.json` can be retrieved via `get_json_resource()` but is NOT returned
+  by `get_theme_resource_ids()`.
 
 ## Acceptance criteria
 
@@ -593,6 +658,11 @@ Notes for font validation:
 - Does the game refuse to start if at least one required resource is missing?
 - Does `get_converted_image(id)` serve display-pixel-format surfaces once a window exists, and a usable
   raw surface (without raising) before it does? (Added 2026-10-28.)
+- Does a resource with a non-sanctioned prefix load and remain reachable by direct id without warning or error?
+- Do all shipped resource-id constants carry sanctioned prefixes?
+- The registry is the single source of truth for sanctioned prefixes; no module hard-codes a sanctioned prefix string outside it.
+  (game code can still directly address resources with non-sanctioned prefixes, for example `data/custom.json`).
+- Is the `audio/musicbox/` behaviour unchanged?
 
 ## Dev plan
 
@@ -683,4 +753,26 @@ The spec is too large to implement all at once. The following staged dev plan is
     insertion after the AudioManager in `dtd/main.py`, and the full
     language test suite (`tests/test_language.py`) all landed; doc
     flipped back to `active` with the full suite green at 1411 tests.
+13. Amendment 2026-12-02: declare the resource prefix registry (see "Resource prefixes").
+    No loader behavior change: no scan-time validation, no new error types, no
+    committed asset types to migrate - misprefixed resources still load and remain reachable by direct id
+    (the existing `audio/musicbox` pin stays green as proof). Code: move the four scattered
+    prefix constants behind one `game_constants` registry (keep the existing constants,
+    add the new prefixes alongside, and make the registry a mapping that
+    indexes them), and add a conformance pin test
+    asserting every hard-coded resource id in `game_constants.py` carries a sanctioned
+    prefix. No new accessors: `get_speech_resource_ids()` and the NPC listers land with
+    the future NPC/speech specs, which may extend this registry by amendment only.
+    Also retarget `OPTIONS_SCREEN_TEST_UI_SFX` → `audio/ui/` and
+    `OPTIONS_SCREEN_TEST_SPEECH` → `audio/speech/`.
+    Flip this document back to `active` if the full suite passes.
+    **Completed 2026-12-10** (`RESOURCE_ID_PREFIXES` registry plus six new
+    prefix constants in `game_constants.py`, hoisted above their consumers;
+    every hard-coded resource id composed from the prefix constants
+    (conformance by construction); the two OPTIONS_SCREEN sample ids
+    retargeted; three new pins in `TestResourceIdPrefixes` -
+    registry-vs-doc master list, hard-coded id conformance via an explicit
+    constant-to-prefix mapping, and unsanctioned-prefix resources staying
+    reachable by direct id only; all 1610 tests pass; doc flipped back to
+    `active`)
 
