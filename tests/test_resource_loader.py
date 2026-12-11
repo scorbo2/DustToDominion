@@ -1162,6 +1162,134 @@ class TestRequiredResources:
         )
 
 
+#: The shipped registry, captured at import time (collection runs before
+#: any fixture), following the ``_SHIPPED_REQUIRED_RESOURCE_IDS``
+#: precedent: pin tests read the shipped value, never a fixture-swapped
+#: one.
+_SHIPPED_RESOURCE_ID_PREFIXES = dict(game_constants.RESOURCE_ID_PREFIXES)
+
+
+class TestResourceIdPrefixes:
+    """The sanctioned prefix registry (spec 03: Resource prefixes,
+    amendment 2026-12-02, dev stage 13).
+
+    Prefixes are a discoverability convention, never a gate: misprefixed
+    resources still load and stay reachable by direct id. These pins keep
+    the code half (the registry and every hard-coded resource id) in sync
+    with the doc half (the master list in spec 03).
+    """
+
+    def test_shippedPrefixRegistry_shouldMatchSpec03MasterList(self) -> None:
+        # Spec 03 owns the master list; this pins the code half so an
+        # ad-hoc registry edit - a typo, a dropped prefix, a renamed key -
+        # fails the suite. This is a literal transcription of the doc's
+        # "Resource prefixes" list: when a spec 03 amendment changes the
+        # master list, update this assertion in the same change, never the
+        # other way around.
+        assert _SHIPPED_RESOURCE_ID_PREFIXES == {
+            "sound effects (game)": "audio/sfx/",
+            "sound effects (UI)": "audio/ui/",
+            "speech": "audio/speech/",
+            "music": "audio/music/",
+            "language support files": "languages/",
+            "themes": "themes/",
+            "fonts": "fonts/",
+            "images": "graphics/",
+            "ships": "ships/",
+            "NPC files": "npc/",
+        }
+
+    def _hardCodedResourceIdCases(self) -> list[tuple[str, str, str]]:
+        """(label, resource id, sanctioned prefix) for every hard-coded
+        resource id in game_constants.py, via an explicit mapping of
+        constant to expected prefix (spec 03: Testing).
+
+        Expected prefixes come from the live registry; the
+        registry-vs-doc pin above keeps the registry honest, so this
+        stays a pure id-vs-prefix check. REQUIRED_RESOURCE_IDS reads the
+        import-time capture because the autouse conftest fixture empties
+        the live constant around every test.
+        """
+        prefixes = game_constants.RESOURCE_ID_PREFIXES
+        cases: list[tuple[str, str, str]] = [
+            ("UI_SFX_HOVER", game_constants.UI_SFX_HOVER,
+             prefixes["sound effects (UI)"]),
+            ("UI_SFX_ACCEPT", game_constants.UI_SFX_ACCEPT,
+             prefixes["sound effects (UI)"]),
+            ("UI_DEFAULT_FONT", game_constants.UI_DEFAULT_FONT,
+             prefixes["fonts"]),
+            ("UI_DEFAULT_LANGUAGE", game_constants.UI_DEFAULT_LANGUAGE,
+             prefixes["language support files"]),
+            ("OPTIONS_SCREEN_TEST_GAME_SFX",
+             game_constants.OPTIONS_SCREEN_TEST_GAME_SFX,
+             prefixes["sound effects (game)"]),
+            ("OPTIONS_SCREEN_TEST_UI_SFX", game_constants.OPTIONS_SCREEN_TEST_UI_SFX,
+             prefixes["sound effects (UI)"]),
+            ("OPTIONS_SCREEN_TEST_SPEECH", game_constants.OPTIONS_SCREEN_TEST_SPEECH,
+             prefixes["speech"]),
+        ]
+        for name, ids, purpose in (
+            ("TITLE_SCREEN_MUSIC_IDS", game_constants.TITLE_SCREEN_MUSIC_IDS,
+             "music"),
+            ("TITLE_SCREEN_BACKGROUND_IMAGE_IDS",
+             game_constants.TITLE_SCREEN_BACKGROUND_IMAGE_IDS, "images"),
+            ("OPTIONS_SCREEN_MUSIC_IDS", game_constants.OPTIONS_SCREEN_MUSIC_IDS,
+             "music"),
+            ("OPTIONS_SCREEN_BACKGROUND_IMAGE_IDS",
+             game_constants.OPTIONS_SCREEN_BACKGROUND_IMAGE_IDS, "images"),
+        ):
+            cases += [
+                (f"{name}[{index}]", resource_id, prefixes[purpose])
+                for index, resource_id in enumerate(ids)
+            ]
+        for resource_id in _SHIPPED_REQUIRED_RESOURCE_IDS:
+            if resource_id == game_constants.UI_DEFAULT_FONT:
+                purpose = "fonts"
+            elif resource_id == game_constants.UI_DEFAULT_LANGUAGE:
+                purpose = "language support files"
+            else:
+                pytest.fail(
+                    f"REQUIRED_RESOURCE_IDS gained an unmapped member "
+                    f"{resource_id!r}: extend the explicit conformance "
+                    "mapping (and its purpose) in this test, per spec 03: "
+                    "Testing"
+                )
+            cases.append(("REQUIRED_RESOURCE_IDS", resource_id, prefixes[purpose]))
+        return cases
+
+    def test_shippedHardCodedResourceIds_shouldCarrySanctionedPrefixForTheirPurpose(
+        self,
+    ) -> None:
+        # GIVEN every hard-coded resource id in game_constants.py and the
+        # sanctioned prefix its purpose demands,
+        # WHEN each id is checked against its prefix,
+        # THEN every id carries the sanctioned prefix (a new constant
+        # added with the wrong prefix fails here, by name):
+        for label, resource_id, prefix in self._hardCodedResourceIdCases():
+            assert resource_id.startswith(prefix), (
+                f"{label} = {resource_id!r} does not carry the sanctioned "
+                f"prefix {prefix!r} (spec 03: Resource prefixes)"
+            )
+
+    def test_loadWithUnsanctionedPrefix_shouldRemainReachableByDirectIdOnly(
+        self, project: Path
+    ) -> None:
+        # GIVEN a Json resource packaged under a custom, unsanctioned
+        # prefix:
+        _make_text_file(project / "resources", "wrong/prefix/mytheme.json", "{}")
+
+        # WHEN the loader runs,
+        loader = ResourceLoader()
+        loader.load(None)
+
+        # THEN direct id access still serves it (misprefixing is not an
+        # error - spec 03: Resource prefixes),
+        assert loader.get_json_resource("wrong/prefix/mytheme.json") == {}
+        # BUT no enumeration helper lists it (undiscoverability is the
+        # only consequence of ignoring the prefix):
+        assert "wrong/prefix/mytheme.json" not in loader.get_theme_resource_ids()
+
+
 class TestConvertedImages:
     """``get_converted_image`` (spec 03: Consumer API, dev stage 9): the
     loader centralizes the display-pixel-format copies that keep every
