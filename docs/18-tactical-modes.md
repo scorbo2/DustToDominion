@@ -10,26 +10,24 @@ the player's ship on a 2D plane. The player can steer and thrust in any directio
 on that 2D plane. Other game objects, such as asteroids or non-player ships, exist
 on the same 2D plane.
 
-There is no toggling between modes - the two modes are completely separate.
+There is no toggling between modes - the two modes are completely separate, but they
+share a common code base that can drive either mode.
 
 ## Tactical mode "A"
 
-- intended for Story Mode, this is the main tactical mode used in the game.
-- takes place within a very large rectangular bounded area called the "zone".
+- takes place within a large rectangular bounded area called the "zone" (the zone can be larger than the screen size).
 - the size of the zone is set before the tactical mode begins and cannot be altered while tactical mode is running.
-- the minimap shows the player's current location within the zone.
+- a minimap shows the player's current location within the zone, with a highlighted rectangle showing the currently-visible extent.
 - parallax background scrolling as you fly around the zone.
 - player's ship stays centered in screen at all times.
 - hard wall at zone edge. "this is the edge of your mining claim. you can't proceed any further".
-- player should be able to zoom in/out (mouse wheel and/or keyboard shortcuts) the view while flying around to see more or less of the zone around their ship.
-- hard limits on zooming in both directions.
+- player can mouse wheel to zoom in or out, with a minimum/maximum zoom factor applied.
 
 ## Tactical mode "B"
 
-- intended as something of an easter egg for Arcade Mode. Not used in Story Mode.
-- screen wrap on all edges.
+- the zone dimensions always exactly match the screen dimensions (a fixed design-space rect, resolution-independent)
+- screen wrap on all edges - the player's ship moves; the camera doesn't.
 - static starfield background (using existing starfield generator introduced in the 08 spec).
-- player's ship moves; camera doesn't.
 - no minimap needed (you can't actually go anywhere).
 - no zoom in/out.
 
@@ -50,8 +48,13 @@ The following configuration properties are introduced by this spec doc:
 
 ## Game objects
 
-There is always at least one game object: the player's ship. If the player's ship is destroyed,
-the tactical mode ends. This applies to both modes.
+There is always at least one game object: the player's ship. This applies to both modes.
+
+Other game objects (consider moving these to future spec docs...):
+- TODO asteroids
+- TODO NPC ships
+- TODO mineral clouds
+- TODO projectiles (friendly and hostile)
 
 ## Controls and input
 
@@ -59,17 +62,24 @@ Keyboard and gamepad (xbox-style) input are both supported:
 
 Keyboard:
 - up arrow: thrust
-- space: fire
+- space: fire primary weapon (press versus hold depending on weapon; weapon types to be defined later)
+- c: hold to activate collectors (mineral collectors to be defined later)
+- left: hold to rotate the craft counter-clockwise, release to stop rotation
+- right: hold to rotate the craft clockwise, release to stop rotation
 
 ## Units and scaling
 
 All sprite images are considered to be in design resolution (as described in the 04 spec).
+All world units are also in design resolution, independent of screen resolution.
 Both tactical modes use this resolution as the baseline for scaling calculations.
 For example, at zoom level 1, a game object that is 128x128 should scale to 85x85
 if the game is in 1280x720 resolution, or scale to 171x171 when the game is at 2560x1440.
 
 But in addition to changing the game's display resolution, the player has the option (in mode A)
-of applying a zoom factor to the tactical mode. Every zoom increment changes the current zoom
+of applying a zoom factor to the tactical mode. The zoom increment is an integer step count,
+never an accumulated float: the effective display scale is always the fit scale multiplied by 1.25^steps."
+
+Every zoom increment changes the current zoom
 factor by +/- 0.1x.
 
 ## Background
