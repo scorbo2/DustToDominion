@@ -58,8 +58,14 @@ None.
 ## Amendments to previous spec docs
 
 Per docs/README.md, stage 1 of the Dev plan below implements these
-amendments; the amended docs are updated in place and retain their
-current status.
+amendments. Each amended doc is flipped to `proposed`, updated in
+place, and given a new dated Dev-plan stage recording the amendment,
+then flipped back to `active` once that stage's code lands and the
+full suite passes (the README's "Amending directly" flow - chosen over
+retaining the current status, so an amended doc never claims behavior
+the code does not yet have). Spec 04's row becomes truthful when the
+constants land (Dev plan stage 2); spec 08's last piece - the dispatch
+entry - lands in Dev plan stage 3.
 
 ### Amendment 1: spec 08 (Title Screen) - a temporary Mode B entry button
 
@@ -114,10 +120,12 @@ It will be removed once ship loading lands.
 The table is the project's canonical resource-id registry, and this doc
 must reference the id by constant name, never by raw string.
 
-**Why:** the tactical screen needs a ship sprite, and the spec 03
-resource-prefix convention reserves `ships/` for ship art ("Ship and NPC
-art live under `ships/` and `npc/`, deliberately outside" the
-`graphics/` prefix - see `SHIP_RESOURCE_ID_PREFIX`). The on-disk
+**Why:** the tactical screen needs a ship sprite, and spec 03's
+resource-prefix registry reserves `graphics/` for "non-NPC and non-ship
+graphics" and `ships/` for ship resources; `SHIP_RESOURCE_ID_PREFIX`
+is the code's spelling of that reservation, and `PLAYER_SHIP_IMAGE_ID`
+composes from it the way the existing screen-background ids compose
+from `IMAGE_RESOURCE_ID_PREFIX`. The on-disk
 structure is provisional: `ships/<name>/<name>.png` colocates sprite and
 sidecar exactly as spec 15's example does (`resources/ships/viper/viper.png`),
 so art created with the ship editor drops straight into the future ship
@@ -161,8 +169,8 @@ minimap itself - see Scope.)
   happens to be".
 - **Speeds are design px per `SIM_STEP`** (`SIM_STEP = 1/60` s, spec 00).
   "Per step" and "per frame" are the same thing at the locked 60 FPS;
-  the honest name is per-step, because the fixed-step accumulator belongs
-  to the test harness, not to game code.
+  the honest name is per-step, because the sim is render-paced and
+  carries no wall-clock dependency (Tick model below).
 - **Angles are degrees. 0° = +X (right); positive angles increase toward
   +Y (down on screen), i.e. clockwise on screen.** Ship sprites and the
   fallback shape face +X at 0° rotation. A ship whose art faces some
@@ -185,9 +193,14 @@ minimap itself - see Scope.)
   render-paced design, and it is the reason wall-clock-based stepping is
   banned: hermetic tests drive `step_ship` directly, one call at a time,
   with no clock at all.
-- Tests own the accumulator question entirely: they call the pure flight
-  functions in a loop and assert on state, per spec 00's simulation-mode
-  convention.
+- Tests own the timing question entirely: they call the pure flight
+  functions in a loop and assert on state - no clock object at all,
+  fake or real. Note this is a deliberate divergence from spec 00's
+  simulation-mode wording, which presumes a clock-driven sim with the
+  accumulator in the test harness: Mode B's sim is render-paced and
+  accumulator-free in the game *and* in the tests, which is strictly
+  more hermetic (nothing clock-shaped to fake). A future doc that wants
+  a clock-driven sim mode will revisit spec 00.
 
 ## Simulation: the flight model
 
@@ -230,14 +243,17 @@ acceptance target for "does the flight model feel right":
 
 | Constant | Value | Notes |
 | --- | --- | --- |
-| `PLAYER_SHIP_MASS` | 1.0 | (equals `SHIP_FRICTION_REFERENCE_MASS`) |
-| `PLAYER_SHIP_MAX_THRUST` | 0.3 | `PLAYER_ACCELERATION = 0.3` px/frame² |
-| `PLAYER_SHIP_MAX_SPEED` | 8.0 | `PLAYER_MAX_SPEED = 8.0` px/frame |
-| `PLAYER_SHIP_TURN_RATE_DEG_PER_STEP` | 5.0 | `PLAYER_ROTATION_SPEED = 5.0` °/frame |
-| `PLAYER_SHIP_FRICTION` | 0.98 | `PLAYER_FRICTION = 0.98` /frame |
-| `SHIP_STALL_SPEED` | 0.05 | `PLAYER_STALL_SPEED = 0.05` px/frame |
+| `PLAYER_SHIP_MASS` | 1.0 | Equals `SHIP_FRICTION_REFERENCE_MASS`, so the profile's friction applies unmodified at this mass. |
+| `PLAYER_SHIP_MAX_THRUST` | 0.3 | Accel = `max_thrust / mass` = 0.3 px/step² at this mass. |
+| `PLAYER_SHIP_MAX_SPEED` | 8.0 | px/step, magnitude-clamped after thrust. |
+| `PLAYER_SHIP_TURN_RATE_DEG_PER_STEP` | 5.0 | °/step while a turn key is held. |
+| `PLAYER_SHIP_FRICTION` | 0.98 | Per-step velocity retention while coasting. |
 
-All of these are placeholder tuning values until the future ship-stats
+These five constants are the complete profile. The stall speed
+(`SHIP_STALL_SPEED`) is a global sim constant, not a profile field -
+see Global flight constants below.
+
+All five are placeholder tuning values until the future ship-stats
 doc lands; they are named constants in `game_constants.py`, never
 magic numbers in code. Note the zero-mass story: spec 15's editor
 defaults `mass` to 0, which would be a divide-by-zero on day one. The
@@ -250,7 +266,8 @@ validate mass at load time (spec 15 precedent: "Warning: ship has no mass!").
 | Constant | Value | Purpose |
 | --- | --- | --- |
 | `MIN_SHIP_MASS` | 0.1 | Defensive floor for any mass the sim is handed (division safety only; well below any plausible ship). |
-| `SHIP_FRICTION_REFERENCE_MASS` | 1.0 | The mass at which a profile's `friction` applies unmodified. The tuning baseline: at this mass the coast behavior is a fine baseline starting point that can be tuned. |
+| `SHIP_FRICTION_REFERENCE_MASS` | 1.0 | The mass at which a profile's `friction` applies unmodified. The tuning baseline: at this mass the coast factor is exactly the profile's `friction`, the reference behavior every other mass scales from. |
+| `SHIP_STALL_SPEED` | 0.05 | Below this coasting speed, velocity snaps to 0 - a clean stop instead of creeping forever. |
 
 ### The equations
 
@@ -344,9 +361,36 @@ v1 has exactly one entity: the player ship, represented by a
 by pure functions in `dtd/tactical/world.py`. Purity is load-bearing:
 `step_ship` returns a **new** `ShipState` each step and never mutates
 the one it is handed; `ShipState` is deliberately not frozen (the
-screen holds and swaps the instance), unlike the profile. No entity
-base class is introduced - that would be premature abstraction over one
-implementor.
+screen holds and swaps the instance), unlike the profile - and
+`FlightIntent` is frozen too (the screen constructs one per frame from
+the held keys; nothing mutates it). No entity base class is introduced -
+that would be premature abstraction over one implementor.
+
+The module's API surface, pinned so the screen and the tests code
+against one shape:
+
+```python
+def step_ship(state: ShipState, profile: ShipFlightProfile,
+              intent: FlightIntent, world_w: float, world_h: float) -> ShipState:
+    """One full step: rotate, thrust-or-coast, integrate, wrap."""
+
+def wrap_position(x: float, y: float,
+                  world_w: float, world_h: float) -> tuple[float, float]:
+    """The per-axis modulo of step 4, exported so tests (and any future
+    non-wrapping mode rule) can exercise it directly."""
+
+def initial_ship_state(world_w: float, world_h: float) -> ShipState:
+    """World center, heading 270 (up), at rest."""
+```
+
+The world bounds are **parameters**, never read from constants inside
+`world.py`: bounds are the one value that differs between modes (Mode
+A's zone is a different rect), so the caller supplies them and
+`world.py` stays mode-agnostic. The mode-invariant flight constants
+(`MIN_SHIP_MASS`, `SHIP_STALL_SPEED`, `SHIP_FRICTION_REFERENCE_MASS`)
+are imported from `game_constants.py`, which imports no pygame - the
+"no globals" rule means no mutable module state, not a ban on
+constants.
 
 The seam is the module boundary: `world.py` imports no pygame and holds
 no global state, so the future game-objects doc (asteroids, NPC ships,
@@ -386,6 +430,8 @@ use a decode-at-the-edges pattern.
 - Up arrow (hold): thrust in the facing direction.
 - Left arrow (hold): rotate counter-clockwise. Release: stop rotating.
 - Right arrow (hold): rotate clockwise. Release: stop rotating.
+- Down arrow: unbound in v1 - there is no reverse thrust or brake.
+  Like Space and C (below), it arrives with a future doc.
 - Left and right held simultaneously: turning intent 0 (neutral). The
   simulation never has to arbitrate.
 - Thrust and turn are independent: holding both thrusts while rotating
@@ -412,9 +458,16 @@ remains the base fill. Draw order: starfield, then ship.
 The existing spec 08 starfield generator, reused exactly as-is:
 `generate(rng)` once at construction (rng injected - tests pass
 `seeded_rng` for determinism), `advance(stars)` each frame for the
-twinkle, `draw(stars, surface, scale)` as single physical pixels. No
-amendment to spec 08 is needed for Mode B; Mode A's parallax will need
-one, and that amendment is deferred to the Mode A doc.
+twinkle, `draw(stars, surface, scale)` as single physical pixels.
+
+Both tactical modes offer a starfield background **only** - never an
+image background. There are no `TACTICAL_*_BACKGROUND_IMAGE_IDS`
+candidates in v1 or planned for Mode A; this is a standing decision
+for the tactical modes, and the Mode A doc inherits it. (The Title
+Screen's image-or-starfield pattern, spec 08, does not carry over.)
+
+No amendment to spec 08 is needed for Mode B; Mode A's parallax will
+need one, and that amendment is deferred to the Mode A doc.
 
 ### Player ship
 
@@ -441,6 +494,11 @@ one, and that amendment is deferred to the Mode A doc.
   instead: an elongated triangle, 20px wide (base) by 30px tall (apex
   to base), apex facing the heading: fill `(200,200,200)`, white
   `(255,255,255)` outline 2px wide, drawn as a rotated polygon.
+  The triangle's **centroid sits at the ship's world position**, so
+  the fallback occupies the same screen region the sprite would: the
+  apex is 20px along the heading from the ship, and the 20px-wide
+  base is perpendicular to the heading, centered 10px behind the
+  ship.
   Constants:
   `TACTICAL_FALLBACK_SHIP_WIDTH`, `TACTICAL_FALLBACK_SHIP_HEIGHT`,
   `TACTICAL_FALLBACK_SHIP_OUTLINE_WIDTH`,
@@ -479,8 +537,10 @@ src/dtd/tactical/
   by main, spec 13 pattern), the `ResourceLoader`, and an optional
   `rng: random.Random | None = None` for deterministic starfields (the
   TitleScreen pattern - production passes nothing); `_esc_action` is
-  `SHOW_TITLE_SCREEN`; `update(events)` decodes held keys and performs
-  exactly one flight step; `draw(surface)` renders as above. There are
+  `SHOW_TITLE_SCREEN`; `update(events)` advances the starfield twinkle
+  (the TitleScreen pattern: `starfield.advance` per frame), decodes
+  held keys into a `FlightIntent`, and performs exactly one flight
+  step - in that order; `draw(surface)` renders as above. There are
   no widgets on this screen in v1, so no UIManager is needed yet - the
   HUD (minimap, scanner) arrives with later docs.
 - `ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN = 4` (spec 08 amendment).
@@ -495,6 +555,13 @@ src/dtd/tactical/
   member and class names are renamed by amendment then; v1 does not
   pre-commit to "Arcade" or any other label beyond the temporary button
   text.
+- Placement: `TacticalScreen` lives in `dtd/tactical/` rather than
+  `dtd/screens/` (where spec 08 groups screens). `world.py` is not a
+  screen, and keeping a mode's simulation and screen in one
+  self-contained package outweighs strict grouping here; if the
+  project ever prefers the screens/ convention for every Screen
+  subclass, moving `screen.py` is a mechanical refactor, not an API
+  change.
 
 ## Constants table
 
@@ -533,16 +600,22 @@ column geometry are updated, not deleted.
 
 ### Flight model (pure, pygame-free)
 
-- `world.py` imports no pygame (a module-import pin, matching the
-  spec 15 "remains pygame-free" precedent).
+- `world.py` imports no pygame (AST-parse the module source and assert
+  no `pygame` import statement - an in-process `sys.modules` check
+  cannot work here, because the test session imports pygame regardless;
+  the spec 15 "remains pygame-free" precedent is about function purity,
+  not the pin mechanism).
 - Thrusting accelerates along the heading: at angle 0, vx grows; at
-  angle -90 (up), vy grows negative; per-step delta equals
-  `max_thrust / mass` exactly.
+  angle 270 (up), vy grows negative. Pin the exact per-step delta
+  (`max_thrust / mass`) at angle 0, where cos/sin are exact floats;
+  non-axis-aligned headings carry ~1e-16 cruft in the perpendicular
+  component, so don't assert exactness there.
 - Doubling ship mass halves the per-step acceleration; doubling thrust
   doubles it.
-- A mass below `MIN_SHIP_MASS` (including spec 15's legal default of 0)
-  clamps to the floor: no exception, no division by zero, and the
-  acceleration equals `max_thrust / MIN_SHIP_MASS`.
+- A mass below `MIN_SHIP_MASS` (including spec 15's legal default of 0,
+  and a defensive negative value) clamps to the floor: no exception,
+  no division by zero, and the acceleration equals
+  `max_thrust / MIN_SHIP_MASS`.
 - Speed never exceeds `max_speed` after any number of thrust steps, and
   the clamp preserves heading (the velocity direction is unchanged by
   clamping).
@@ -582,7 +655,8 @@ column geometry are updated, not deleted.
 - The initial-state factory produces the world center, angle 270
   (= -90°, facing up, already inside the [0, 360) invariant), zero
   velocity.
-- `ShipFlightProfile` is frozen: field assignment raises.
+- `ShipFlightProfile` and `FlightIntent` are frozen: field assignment
+  raises.
 - Constants pin: the placeholder profile values reproduce the target
   numbers (0.3 / 8.0 / 5.0 / 0.98 / 0.05), and
   `PLAYER_SHIP_IMAGE_ID` is composed from `SHIP_RESOURCE_ID_PREFIX`.
@@ -601,6 +675,9 @@ column geometry are updated, not deleted.
 - `update()` performs exactly one flight step per call (state advances
   by exactly one step's worth per update - assert on a known angle/
   velocity delta).
+- The starfield twinkles in `update()` (star brightness advances per
+  call, the `starfield.advance` pattern) - the two per-frame duties,
+  pinned separately.
 - Draw order: starfield pixels first, ship pixels over them (pixel
   probes or a draw-order spy); stars are single physical pixels at the
   current scale.
@@ -645,8 +722,13 @@ column geometry are updated, not deleted.
 - Title-to-tactical transition stops the Title Screen's music (the
   existing loop precedent, pinned for the new pair).
 - Tactical-to-title (ESC) constructs a fresh TitleScreen whose music
-  restarts (round trip through the real loop, if the existing main-loop
-  test harness allows; otherwise pinned at the screen level).
+  restarts: pinned as a round trip through the real loop using fake
+  screen classes - the existing main-loop pattern (tests/test_main.py's
+  Transitioning*Screen subclasses and construction spies), with a stub
+  standing in for `TacticalScreen` rather than a real instance. The
+  loop test's job is dispatch wiring and the music stop/restart
+  precedent; `TacticalScreen`'s own behavior is pinned in
+  tests/test_tactical_screen.py.
 
 ## Acceptance criteria
 
@@ -706,35 +788,47 @@ column geometry are updated, not deleted.
 ## Dev plan
 
 1. **(stage 1 - mandatory first stage): implement
-   the amendments to previous spec docs.** Update spec 08 in place
-   (three menu options; the new button; `ScreenAction` member; dispatch
-   entry described) and spec 04 in place (the `PLAYER_SHIP_IMAGE_ID`
-   table row), per the Amendments section above. Code: add
+   the amendments to previous spec docs.** Flip spec 08 and spec 04 to
+   `proposed`, then update each in place per the Amendments section
+   above: spec 08 gains the third menu option, the new button, the
+   `ScreenAction` member, and the described dispatch entry; spec 04
+   gains the `PLAYER_SHIP_IMAGE_ID` table row. Append a new dated
+   Dev-plan stage to each amended doc recording its amendment (spec 08
+   stage 14, spec 04 stage 15, both labeled "Amendment 2026-12-11 per
+   spec 18 (Tactical modes)"), each instructing that the doc flips
+   back to `active` once the amendment's code lands and the full suite
+   passes - spec 08's appended stage should note that its last piece
+   (the dispatch entry) lands under Dev plan stage 3 below. Code: add
    `ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN = 4`; add
-   `TACTICAL_MODE_B_LABEL` and the language keys (`title_screen.
-   tactical_mode_b` in en-us and de); add the third Title Screen button
-   above Options with its click callback. The dispatch-table entry is
-   intentionally NOT added in this stage - the factory cannot construct
-   a `TacticalScreen` that does not exist yet (stage 3); until then the
-   button click rides the loop's existing unhandled-action log path.
-   Cover the Amendment bullets under Testing (title-screen count/order/
-   label/click, enum, language-resource pins); update the existing
-   two-button tests. Ensure all new tests pass and that no existing
-   tests fail.
+   `TACTICAL_MODE_B_LABEL` and the language key
+   `title_screen.tactical_mode_b` to en-us and de; add the third Title
+   Screen button above Options with its click callback. The
+   dispatch-table entry is intentionally NOT added in this stage - the
+   factory cannot construct a `TacticalScreen` that does not exist yet
+   (stage 3); until then the button click rides the loop's existing
+   unhandled-action log path. Cover the Amendment bullets under Testing
+   (title-screen count/order/label/click, enum, language-resource
+   pins); update the existing two-button tests. Ensure all new tests
+   pass and that no existing tests fail.
 2. **The flight model.** Create the `dtd/tactical/` package with
    `world.py`: `ShipFlightProfile`, `ShipState`, `FlightIntent`,
    `step_ship`, `wrap_position`, and the initial-state factory, plus all
    constants-table entries in `game_constants.py`. Pure module: no
    pygame import, no I/O, no globals. Write the full Flight-model test
    list (pygame-free). Ensure all new tests pass and that no existing
-   tests fail.
+   tests fail. With `PLAYER_SHIP_IMAGE_ID` now in place, spec 04's
+   amended table row is true: flip spec 04 back to `active` and mark
+   its appended Amendment stage complete.
 3. **TacticalScreen and wiring.** Implement `dtd/tactical/screen.py`:
    held-key tracking decoded into `FlightIntent`, one step per
    `update()`, starfield lifecycle (injected rng), sprite resolution
    with the fallback triangle, ESC wiring, per-draw scale. Add the
    dispatch-table factory entry and `_make_tactical_screen` in
    `main.py`. Write the TacticalScreen and integration test lists.
-   Ensure all new tests pass and that no existing tests fail. Manual
+   Ensure all new tests pass and that no existing
+   tests fail. With the dispatch entry in place, spec 08's amendment
+   is fully carried out: flip spec 08 back to `active` and mark its
+   appended Amendment stage complete. Manual
    smoke check: `python main.py`, enter Mode B from the Title Screen,
    fly, wrap, ESC back out, F11 mid-flight.
 4. **Verification pass.** Do all tests pass? Are all acceptance
