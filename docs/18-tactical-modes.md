@@ -832,6 +832,15 @@ column geometry are updated, not deleted.
    tests fail. With `PLAYER_SHIP_IMAGE_ID` now in place, spec 04's
    amended table row is true: flip spec 04 back to `active` and mark
    its appended Amendment stage complete.
+   **Completed 2026-12-11**: `dtd/tactical/` package created with
+   `world.py` (ShipFlightProfile, ShipState, FlightIntent, step_ship,
+   wrap_position, initial_ship_state - pure: no pygame, no I/O, no
+   globals; world bounds are parameters) plus all remaining
+   constants-table entries in `game_constants.py`. The 35-test flight-
+   model list landed in `tests/test_tactical_world.py` (pygame-free,
+   clock-free; the pygame-import pin is AST source inspection). Spec 04
+   flipped back to `active` with its stage 15 marked complete. Full
+   suite green at 1662 tests.
 3. **TacticalScreen and wiring.** Implement `dtd/tactical/screen.py`:
    held-key tracking decoded into `FlightIntent`, one step per
    `update()`, starfield lifecycle (injected rng), sprite resolution

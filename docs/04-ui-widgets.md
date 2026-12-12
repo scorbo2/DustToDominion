@@ -1,6 +1,6 @@
 ---
 description: Describes the game's custom UI widget handling.
-status: proposed
+status: active
 ---
 
 # UI Widgets
@@ -463,8 +463,8 @@ It is never an error if these resource IDs do not resolve, except for those that
     restored to None.
 - Core UI resources (added 2026-12-11 per spec 18: Tactical modes):
   - `PLAYER_SHIP_IMAGE_ID` composes from `SHIP_RESOURCE_ID_PREFIX` (the spec 03
-    conformance pattern). The constant and its pin test land with spec 18's dev
-    plan stage 2.
+    conformance pattern); pinned in `tests/test_tactical_world.py` (spec 18's
+    dev plan stage 2).
 
 ## Acceptance criteria
 
@@ -572,6 +572,11 @@ The spec can be implemented in stages:
     doc is flipped to `proposed` while the amendment is carried out;
     once spec 18 stage 2 lands and the full suite passes, flip this doc
     back to `active`.
+    **Completed 2026-12-11**: `PLAYER_SHIP_IMAGE_ID` landed in
+    `game_constants.py` under spec 18's "Tactical modes" section,
+    composed from `SHIP_RESOURCE_ID_PREFIX`, with the pin test in
+    `tests/test_tactical_world.py`. Doc flipped back to `active`;
+    full suite green at 1662 tests.
 
 Upon completion, if all tests pass, mark this document as "active". (Done 2026-10-01;
 full suite green at 280 tests.)

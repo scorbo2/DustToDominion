@@ -295,6 +295,48 @@ STARFIELD_BRIGHTNESS_STEP = 1
 #: mode until a follow-up spec gives the player options and a ship choice
 #: before launch.
 TACTICAL_MODE_B_LABEL = "title_screen.tactical_mode_b"
+#: Mode B world size, design px (spec 18: World units and coordinate
+#: space): the world is exactly the fixed design-space rect - changing
+#: the window resolution (or F11) scales the drawing, never the
+#: playfield.
+TACTICAL_MODE_B_WORLD_W = DESIGN_W
+TACTICAL_MODE_B_WORLD_H = DESIGN_H
+#: Defensive floor for any ship mass the sim is handed (spec 18:
+#: Defensive rules): division safety only - well below any plausible
+#: ship. Spec 15 legally defaults mass to 0, so the floor is what keeps
+#: the thrust division safe on day one.
+MIN_SHIP_MASS = 0.1
+#: The mass at which a profile's friction applies unmodified (spec 18:
+#: Global flight constants): the tuning baseline every other mass's
+#: coast decay scales from.
+SHIP_FRICTION_REFERENCE_MASS = 1.0
+#: Below this coasting speed, velocity snaps to 0 (spec 18: Global
+#: flight constants) - a clean stop instead of creeping forever.
+SHIP_STALL_SPEED = 0.05
+#: Placeholder MVP player-ship profile (spec 18: The placeholder
+#: profile): tuning values until the future ship-stats doc lands, and
+#: the ready-made acceptance target for "does the flight model feel
+#: right" at the reference mass.
+PLAYER_SHIP_MASS = 1.0
+PLAYER_SHIP_MAX_THRUST = 0.3
+PLAYER_SHIP_MAX_SPEED = 8.0
+PLAYER_SHIP_TURN_RATE_DEG_PER_STEP = 5.0
+PLAYER_SHIP_FRICTION = 0.98
+#: Placeholder ship sprite the tactical modes draw for the MVP player
+#: ship (spec 04: Core UI Resources, added by spec 18). Temporary until
+#: ship loading lands; deliberately NOT in REQUIRED_RESOURCE_IDS - a
+#: missing sprite degrades to a fallback shape, it does not stop the
+#: game. PNG only: a ship sprite needs alpha.
+PLAYER_SHIP_IMAGE_ID = f"{SHIP_RESOURCE_ID_PREFIX}player/player.png"
+#: Fallback placeholder ship shape (spec 18: Player ship): an elongated
+#: triangle, drawn only when PLAYER_SHIP_IMAGE_ID does not resolve.
+#: Design px; colors are plain tuples because game_constants stays
+#: pygame-free.
+TACTICAL_FALLBACK_SHIP_WIDTH = 20
+TACTICAL_FALLBACK_SHIP_HEIGHT = 30
+TACTICAL_FALLBACK_SHIP_OUTLINE_WIDTH = 2
+TACTICAL_FALLBACK_SHIP_FILL_COLOR = (200, 200, 200)
+TACTICAL_FALLBACK_SHIP_OUTLINE_COLOR = (255, 255, 255)
 
 # --- Theme and font sentinels (spec 04, as amended by spec 08) ----------
 #: The config value that explicitly means "use the built-in default theme"
