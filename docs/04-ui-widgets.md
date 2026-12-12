@@ -1,6 +1,6 @@
 ---
 description: Describes the game's custom UI widget handling.
-status: active
+status: proposed
 ---
 
 # UI Widgets
@@ -387,6 +387,7 @@ They are represented in `game_constants.py`:
 | `OPTIONS_SCREEN_TEST_GAME_SFX` | `"audio/sfx/test_game_sfx.wav"` | Sample game sound effect for the options screen (spec 13). |
 | `OPTIONS_SCREEN_TEST_UI_SFX` | `"audio/ui/test_ui_sfx.wav"` | Sample UI sound effect for the options screen (spec 13). |
 | `OPTIONS_SCREEN_TEST_SPEECH` | `"audio/speech/test_speech.wav"` | Sample speech audio for the options screen (spec 13). |
+| `PLAYER_SHIP_IMAGE_ID` | `"ships/player/player.png"` | Ship sprite resource ID the tactical modes need for the MVP player ship (added 2026-12-11 per spec 18: Tactical modes). Temporary until ship loading lands; deliberately absent from spec 03's required-resources list - a missing sprite degrades to a fallback shape, it does not stop the game. PNG only: no `.jpg`/`.jpeg` candidates, because a ship sprite needs alpha. |
 
 This table is the canonical list of UI resource ids used by any UI spec doc in this project.
 Other spec docs must reference these constants by name, never by raw resource id string.
@@ -460,6 +461,10 @@ It is never an error if these resource IDs do not resolve, except for those that
   - `resolve_theme(theme)` returns the override when one is set, and the supplied
     `theme` when the override is None - including after an override has been
     restored to None.
+- Core UI resources (added 2026-12-11 per spec 18: Tactical modes):
+  - `PLAYER_SHIP_IMAGE_ID` composes from `SHIP_RESOURCE_ID_PREFIX` (the spec 03
+    conformance pattern). The constant and its pin test land with spec 18's dev
+    plan stage 2.
 
 ## Acceptance criteria
 
@@ -559,6 +564,14 @@ The spec can be implemented in stages:
     this amendment - the change is fully implemented as written.
     **Completed 2026-11-03** (constant and shipped resource landed;
     full suite green at 1349 tests)
+15. Amendment 2026-12-11 per spec 18 (Tactical modes): add the
+    `PLAYER_SHIP_IMAGE_ID` row to the Core UI Resources table. The
+    constant itself lands in `game_constants.py` under spec 18's dev
+    plan stage 2, together with the pin test that it composes from
+    `SHIP_RESOURCE_ID_PREFIX` (the spec 03 conformance pattern). This
+    doc is flipped to `proposed` while the amendment is carried out;
+    once spec 18 stage 2 lands and the full suite passes, flip this doc
+    back to `active`.
 
 Upon completion, if all tests pass, mark this document as "active". (Done 2026-10-01;
 full suite green at 280 tests.)

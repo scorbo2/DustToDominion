@@ -1,6 +1,6 @@
 ---
 description: Describes the game's title screen and the game's screen-handling in general.
-status: active
+status: proposed
 ---
 
 # Title Screen
@@ -8,8 +8,10 @@ status: active
 The Title Screen is shown when the game first starts up (assuming successful startup),
 and provides the user with a list of menu options.
 
-This spec currently defines two menu options: Options and Exit Game. The intention is for
-this spec to be amended as future screens and game modes are introduced.
+This spec currently defines three menu options: Tactical Mode B, Options, and Exit
+Game (the Tactical Mode B option was added 2026-12-11 per spec 18: Tactical modes).
+The intention is for this spec to be amended as future screens and game modes are
+introduced.
 
 The Title Screen lives in the `dtd/screens/title.py` module. The `screens/` subdirectory was introduced
 with the anticipation that there will be several additional screens, and it will help
@@ -100,6 +102,7 @@ future amendment may add caching.*
 The following Title Screen menu options are displayed in a single vertical column,
 both horizontally and vertically centered in the lower half of the screen:
 
+- Tactical Mode B (Button widget)
 - Options (Button widget)
 - Exit Game (Button widget)
 
@@ -112,6 +115,14 @@ were temporarily placed on the Title Screen for manual testing have been removed
 now live on the Options screen (spec 13), where their changes are persisted. The spacing
 between options was reduced from 35px to 24px and the button border width from 4 to 2
 (both via the `game_constants.py` constants).*
+
+The Tactical Mode B button is labeled from the language key
+`title_screen.tactical_mode_b` (constant `TACTICAL_MODE_B_LABEL`; added 2026-12-11
+per spec 18: Tactical modes) and appears above the Options button. When clicked, it
+records a screen transition to the Mode B tactical screen (spec 18: Screen
+integration and lifecycle). The button is explicitly temporary: the eventual flow
+gives the player options and a ship choice before launch (a follow-up spec), but for
+development and playtesting it jumps straight into Mode B.
 
 The Options button is labeled from the language key `title_screen.options`
 (constant `OPTIONS_LABEL`, spec 13: New constants; amended 2026-11-03 per
@@ -157,10 +168,14 @@ class ScreenAction(Enum):
     QUIT = 1
     SHOW_TITLE_SCREEN = 2
     SHOW_OPTIONS_SCREEN = 3
+    SHOW_TACTICAL_MODE_B_SCREEN = 4
 ```
 
 *Amended 2026-10-14 per spec 13 (Options Screen): `SHOW_TITLE_SCREEN` and
 `SHOW_OPTIONS_SCREEN` were added to the enum for screen-to-screen transitions.*
+
+*Amended 2026-12-11 per spec 18 (Tactical modes): `SHOW_TACTICAL_MODE_B_SCREEN`
+was added to the enum for the Title Screen's temporary Mode B entry button.*
 
 Each Screen implementation should accept a `Theme` instance for its constructor, and create
 its own UIManager. `Theme` is application state, resolved from config (spec 04).
@@ -207,6 +222,13 @@ including the initial display of the Title screen on startup. A dispatch table i
 `main.py` maps each transition `ScreenAction` to a factory that constructs the
 corresponding Screen instance. (Added 2026-10-14 per spec 13.)
 
+*Amended 2026-12-11 per spec 18 (Tactical modes): the dispatch table gains an entry
+mapping `SHOW_TACTICAL_MODE_B_SCREEN` to a factory that constructs a fresh
+`TacticalScreen` (spec 18: Screen integration and lifecycle), mirroring every
+existing factory. That entry lands under spec 18's dev plan stage 3; until then,
+clicking the Tactical Mode B button rides the loop's existing unhandled-action log
+path - a known, accepted interim state, not a bug to fix.*
+
 The main loop invokes `stop_music()` on any screen transition. Each screen class is
 responsible for starting its own music (amended 2026-10-14 per spec 13); stopping it on
 transition remains the main loop's responsibility - a precedent established when the only
@@ -241,16 +263,21 @@ New tests specifically for Title Screen behavior (these stay in this doc):
     cached copy in the display's full format, and a headless draw (no video mode) keeps
     the unconverted copy without raising while still drawing correctly.
 - An Options button appears above the Exit Game button. (Added 2026-10-14 per spec 13.)
-- Only two Buttons are created and displayed. (Added 2026-10-14 per spec 13.)
+- A Tactical Mode B button appears above the Options button. (Added 2026-12-11 per spec 18.)
+- Exactly three Buttons are created and displayed. (Added 2026-10-14 per spec 13; amended 2026-12-11 per spec 18.)
 - Clicking the Options button triggers a transition to the Options screen. (Added 2026-10-14 per spec 13.)
+- Clicking the Tactical Mode B button records the `SHOW_TACTICAL_MODE_B_SCREEN` transition. (Added 2026-12-11 per spec 18.)
+- The `ScreenAction` enum defines `SHOW_TACTICAL_MODE_B_SCREEN = 4` alongside QUIT and the two spec 13 members (base-class enum test). (Added 2026-12-11 per spec 18.)
+- The dispatch table maps `SHOW_TACTICAL_MODE_B_SCREEN` to a factory that builds a fresh `TacticalScreen` (main-loop tests). (Added 2026-12-11 per spec 18; the test lands with spec 18 dev plan stage 3, when the dispatch entry itself lands.)
 - A new Theme object is created from config before each screen transition. (Added 2026-10-14 per spec 13.)
 - An "Exit Game" button is centered in the lower half of the screen.
 - Clicking the "Exit Game" button triggers a screen transition to exit the game.
 - Hitting ESC on the title screen is equivalent to clicking the Exit Game button.
 - Language-driven text (added 2026-11-03 per spec 16: Language support):
   - the title Label's text is looked up from the `title_screen.title`
-    language key, and the two menu Buttons' texts from
-    `title_screen.options` and `title_screen.exit`, via
+    language key, and the three menu Buttons' texts from
+    `title_screen.tactical_mode_b` (added 2026-12-11 per spec 18),
+    `title_screen.options`, and `title_screen.exit`, via
     `LanguageManager.get_string` (falling back to the raw key when the
     lookup misses, spec 16).
 
@@ -367,4 +394,16 @@ staged implementation plan is suggested (each stage should include tests):
      by the full-game round trip in `tests/test_main.py` (the Title
      screen built after a language change shows the new language). Doc
      flipped back to `active`; full suite green at 1426 tests.
+ 14. Amendment 2026-12-11 per spec 18 (Tactical modes): the Title Screen
+     menu gains a third Button - Tactical Mode B, above Options - labeled
+     from the language key `title_screen.tactical_mode_b` (constant
+     `TACTICAL_MODE_B_LABEL`), recording
+     `ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN = 4` on click. The
+     amendment's last piece - the dispatch-table entry mapping that action
+     to a fresh `TacticalScreen` factory - lands under spec 18's dev plan
+     stage 3; until then the button click rides the loop's unhandled-action
+     log path (a known, accepted interim state). Tests as described in the
+     Testing section above (the dispatch-wiring test arrives with spec 18
+     stage 3). Once the dispatch entry lands and the full suite passes,
+     flip this document back to `active` status.
 

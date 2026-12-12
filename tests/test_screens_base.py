@@ -8,19 +8,21 @@ from dtd.screens.base import Screen, ScreenAction
 
 
 class TestScreenAction:
-    def test_screenAction_should_define_quit_plus_the_spec13_transition_members(self) -> None:
+    def test_screenAction_should_define_quit_plus_all_three_show_transition_members(self) -> None:
         # GIVEN the enum as specified (spec 08: Code layout, as amended
-        # by spec 13),
-        # THEN exactly QUIT plus the two SHOW_* transition members exist,
-        # with the literal values the spec pins:
+        # by specs 13 and 18),
+        # THEN exactly QUIT plus the three SHOW_* transition members
+        # exist, with the literal values the specs pin:
         assert list(ScreenAction) == [
             ScreenAction.QUIT,
             ScreenAction.SHOW_TITLE_SCREEN,
             ScreenAction.SHOW_OPTIONS_SCREEN,
+            ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN,
         ]
         assert ScreenAction.QUIT.value == 1
         assert ScreenAction.SHOW_TITLE_SCREEN.value == 2
         assert ScreenAction.SHOW_OPTIONS_SCREEN.value == 3
+        assert ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN.value == 4
 
 
 class TestScreenBase:

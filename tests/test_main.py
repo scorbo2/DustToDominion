@@ -520,6 +520,7 @@ class TestRun:
                         "title": "Dust to Dominion",
                         "options": "Options",
                         "exit": "Exit Game",
+                        "tactical_mode_b": "Tactical Mode B",
                     },
                 }
             ),
@@ -604,14 +605,21 @@ class TestRun:
         assert created_screens == ["title", "options", "title"]
         # ...the startup Title screen shows the default language's
         # RESOLVED text - no raw key names on screen (spec 16 stage 4),
+        # including the spec 18 Tactical Mode B button:
         assert created_titles[0]._title.text == "Dust to Dominion"
-        assert created_titles[0]._ui.widgets[0].text == "Options"
+        assert created_titles[0]._ui.widgets[0].text == "Tactical Mode B"
+        assert created_titles[0]._ui.widgets[1].text == "Options"
+        assert created_titles[0]._ui.widgets[2].text == "Exit Game"
         # ...the Title screen built AFTER the change shows the de-at
         # title, while keys de-at never translated fall back to their
         # en-us text (spec 16: Testing - the change takes effect on the
         # next screen transition),
         assert created_titles[1]._title.text == "Staub zu Herrschaft"
-        assert created_titles[1]._ui.widgets[0].text == "Options"
+        # de-at translates ONLY the title, so all three menu buttons
+        # fall back to their en-us text, per key:
+        assert created_titles[1]._ui.widgets[0].text == "Tactical Mode B"
+        assert created_titles[1]._ui.widgets[1].text == "Options"
+        assert created_titles[1]._ui.widgets[2].text == "Exit Game"
         # ...the window caption already carries the de-at text (the
         # best-effort refresh rode the language change itself),
         assert observed_caption["value"] == "Staub zu Herrschaft"

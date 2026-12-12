@@ -5,10 +5,11 @@ update/draw). Stage 3 added background handling and the title display.
 Stage 4 added the Exit Game button and ESC-as-quit. Stage 5 added the
 font/theme choosers - since removed again by the spec 13 amendment,
 which moved the choosers to the Options screen: the Title Screen now
-shows exactly two Buttons (Options above Exit Game) and starts its own
-music in its constructor. The title display is a Label widget (spec 08:
-Title, as amended by spec 10) - its tests follow the widget-suite
-convention of drawing at the design resolution.
+shows exactly three Buttons (the temporary Tactical Mode B button above
+Options above Exit Game - the first added by the spec 18 amendment) and
+starts its own music in its constructor. The title display is a Label
+widget (spec 08: Title, as amended by spec 10) - its tests follow the
+widget-suite convention of drawing at the design resolution.
 """
 from __future__ import annotations
 
@@ -86,9 +87,10 @@ class _StubLanguageLoader:
         return sorted(self._documents)
 
 
-def _expected_option_rect(index: int, option_count: int = 2) -> pygame.Rect:
+def _expected_option_rect(index: int, option_count: int = 3) -> pygame.Rect:
     """The design-space rect of option ``index`` in a centered column of
-    ``option_count`` options (spec 08: Buttons and options geometry)."""
+    ``option_count`` options (spec 08: Buttons and options geometry,
+    as amended by spec 18: three options in the shipped menu)."""
     width = game_constants.MENU_OPTION_WIDTH
     height = game_constants.MENU_OPTION_HEIGHT
     spacing = game_constants.MENU_OPTION_SPACING
@@ -419,29 +421,30 @@ class TestTitleScreenTitle:
 
 
 class TestTitleScreenExitGame:
-    def test_constructor_shouldAddExitGameButton_asSecondOptionOfTheTwoOptionColumn(
+    def test_constructor_shouldAddExitGameButton_asLastOptionOfTheThreeOptionColumn(
         self, font_ready: None
     ) -> None:
         # GIVEN the screen,
         screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
 
-        # THEN the Exit Game button is the second option of the column
-        # (spec 08: Buttons and options, as amended by spec 13),
-        exit_game = screen._ui.widgets[1]
+        # THEN the Exit Game button is the last option of the column
+        # (spec 08: Buttons and options, as amended by spec 18: three
+        # options, Exit Game always last),
+        exit_game = screen._ui.widgets[2]
         assert isinstance(exit_game, Button)
         # ...labelled per spec, with the spec'd design-space border,
         assert exit_game.text == game_constants.EXIT_GAME_LABEL
         assert exit_game.border_width == game_constants.MENU_OPTION_BORDER_WIDTH
         # ...and sized per spec, as the last option of the column that is
         # centered in the lower half of design space:
-        assert exit_game.rect == _expected_option_rect(1)
+        assert exit_game.rect == _expected_option_rect(2)
 
     def test_update_withClickOnExitGameButton_shouldMakeHandleReturnQuitAction(
         self, font_ready: None
     ) -> None:
         # GIVEN the screen (no display surface, so scales are identity),
         screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
-        button_center = _expected_option_rect(1).center
+        button_center = _expected_option_rect(2).center
 
         # WHEN a full left-button click lands on the Exit Game button,
         screen.update(
@@ -473,9 +476,10 @@ class TestTitleScreenExitGame:
 
 
 class TestTitleScreenOptionsButton:
-    """The Options button added by the spec 13 amendment: exactly two
-    Buttons in the column, Options above Exit Game, and a click that
-    requests the transition to the Options screen."""
+    """The Options button added by the spec 13 amendment: second of the
+    three Buttons in the column since the spec 18 amendment put
+    Tactical Mode B above it, and a click that requests the transition
+    to the Options screen."""
 
     def test_constructor_shouldAddOptionsButton_aboveTheExitGameButton(
         self, font_ready: None
@@ -483,27 +487,27 @@ class TestTitleScreenOptionsButton:
         # GIVEN the screen,
         screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
 
-        # THEN the first option of the column is the Options button,
-        options_button = screen._ui.widgets[0]
+        # THEN the second option of the column is the Options button
+        # (spec 08: Buttons and options, as amended by specs 13 and 18),
+        options_button = screen._ui.widgets[1]
         assert isinstance(options_button, Button)
         assert options_button.text == game_constants.OPTIONS_LABEL
         assert options_button.border_width == game_constants.MENU_OPTION_BORDER_WIDTH
         # ...sized per spec and stacked directly above the Exit Game
-        # button in the centered column (spec 08: Buttons and options,
-        # as amended by spec 13):
-        assert options_button.rect == _expected_option_rect(0)
-        assert options_button.rect.bottom < screen._ui.widgets[1].rect.top
+        # button in the centered column:
+        assert options_button.rect == _expected_option_rect(1)
+        assert options_button.rect.bottom < screen._ui.widgets[2].rect.top
 
-    def test_constructor_shouldCreateExactlyTwoButtonsAndNothingElse(
+    def test_constructor_shouldCreateExactlyThreeButtonsAndNothingElse(
         self, font_ready: None
     ) -> None:
         # GIVEN the screen,
         screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
 
-        # THEN the menu widget list is exactly the two Buttons - no
+        # THEN the menu widget list is exactly the three Buttons - no
         # choosers, no extras (spec 08: Buttons and options, as amended
-        # by spec 13):
-        assert len(screen._ui.widgets) == 2
+        # by specs 13 and 18):
+        assert len(screen._ui.widgets) == 3
         assert all(isinstance(widget, Button) for widget in screen._ui.widgets)
 
     def test_update_withClickOnOptionsButton_shouldMakeHandleReturnShowOptionsAction(
@@ -511,7 +515,7 @@ class TestTitleScreenOptionsButton:
     ) -> None:
         # GIVEN the screen (no display surface, so scales are identity),
         screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
-        button_center = _expected_option_rect(0).center
+        button_center = _expected_option_rect(1).center
 
         # WHEN a full left-button click lands on the Options button,
         screen.update(
@@ -543,6 +547,68 @@ class TestTitleScreenOptionsButton:
         assert screen.handle([]) is None
 
 
+class TestTitleScreenTacticalModeBButton:
+    """The Tactical Mode B button added by the spec 18 amendment: the
+    first of three Buttons in the column, and a click that records the
+    transition into Mode B. The button is explicitly temporary (spec 18:
+    Amendment 1); the dispatch entry that consumes the action lands with
+    spec 18 dev plan stage 3."""
+
+    def test_constructor_shouldAddTacticalModeBButton_aboveTheOptionsButton(
+        self, font_ready: None
+    ) -> None:
+        # GIVEN the screen,
+        screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
+
+        # THEN the first option of the column is the Tactical Mode B
+        # button (spec 08: Buttons and options, as amended by spec 18),
+        tactical_button = screen._ui.widgets[0]
+        assert isinstance(tactical_button, Button)
+        assert tactical_button.text == game_constants.TACTICAL_MODE_B_LABEL
+        assert tactical_button.border_width == game_constants.MENU_OPTION_BORDER_WIDTH
+        # ...sized per spec and stacked directly above the Options
+        # button in the centered column:
+        assert tactical_button.rect == _expected_option_rect(0)
+        assert tactical_button.rect.bottom < screen._ui.widgets[1].rect.top
+
+    def test_update_withClickOnTacticalModeBButton_shouldMakeHandleReturnShowTacticalModeBAction(
+        self, font_ready: None
+    ) -> None:
+        # GIVEN the screen (no display surface, so scales are identity),
+        screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
+        button_center = _expected_option_rect(0).center
+
+        # WHEN a full left-button click lands on the Tactical Mode B
+        # button,
+        screen.update(
+            [
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=button_center, button=1),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=button_center, button=1),
+            ]
+        )
+
+        # THEN the screen reports the transition intent on the same
+        # frame (spec 08, as amended by spec 18):
+        assert screen.handle([]) is ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN
+
+    def test_update_withClickOutsideTacticalModeBButton_shouldNotRequestTransition(
+        self, font_ready: None
+    ) -> None:
+        # GIVEN the screen,
+        screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
+
+        # WHEN a click lands far from all three buttons,
+        screen.update(
+            [
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(50, 50), button=1),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(50, 50), button=1),
+            ]
+        )
+
+        # THEN no transition is requested:
+        assert screen.handle([]) is None
+
+
 class TestTitleScreenLanguageText:
     """All screen text is resolved through the LanguageManager at
     construction (spec 16: Default language / Caller decides) - after
@@ -554,6 +620,7 @@ class TestTitleScreenLanguageText:
             "title": "Dust to Dominion",
             "options": "Options",
             "exit": "Exit Game",
+            "tactical_mode_b": "Tactical Mode B",
         }
     }
     _PARTIAL_DE_AT_DOCUMENT = {"title_screen": {"title": "Staub zu Herrschaft"}}
@@ -570,13 +637,14 @@ class TestTitleScreenLanguageText:
         # WHEN the screen is constructed,
         screen = TitleScreen(_default_theme(), _StubImageLoader({}), rng=random.Random(1))
 
-        # THEN the title and both Buttons carry the RESOLVED values, not
-        # the dotted keys the constants hold (spec 16: Acceptance
-        # criteria - existing widgets are provided text from the current
-        # language file):
+        # THEN the title and all three Buttons carry the RESOLVED
+        # values, not the dotted keys the constants hold (spec 16:
+        # Acceptance criteria - existing widgets are provided text from
+        # the current language file):
         assert screen._title.text == "Dust to Dominion"
-        assert screen._ui.widgets[0].text == "Options"
-        assert screen._ui.widgets[1].text == "Exit Game"
+        assert screen._ui.widgets[0].text == "Tactical Mode B"
+        assert screen._ui.widgets[1].text == "Options"
+        assert screen._ui.widgets[2].text == "Exit Game"
 
     def test_constructor_withPartialDeAtDocuments_shouldFallBackPerKeyToEnUs(
         self, font_ready: None
@@ -600,8 +668,9 @@ class TestTitleScreenLanguageText:
         # keys fall through to en-us - per key, not all-or-nothing
         # (spec 16: Acceptance criteria - partial language fallback):
         assert screen._title.text == "Staub zu Herrschaft"
-        assert screen._ui.widgets[0].text == "Options"
-        assert screen._ui.widgets[1].text == "Exit Game"
+        assert screen._ui.widgets[0].text == "Tactical Mode B"
+        assert screen._ui.widgets[1].text == "Options"
+        assert screen._ui.widgets[2].text == "Exit Game"
 
 
 class TestTitleScreenAudio:

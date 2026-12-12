@@ -8,7 +8,8 @@
   "title_screen": {
     "title": "Vom Staub zur Dominanz",
     "options": "Optionen",
-    "exit": "Spiel beenden"
+    "exit": "Spiel beenden",
+    "tactical_mode_b": "Taktischer Modus B"
   },
   "options": {
     "back": "< Zurück",

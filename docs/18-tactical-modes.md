@@ -810,6 +810,19 @@ column geometry are updated, not deleted.
    (title-screen count/order/label/click, enum, language-resource
    pins); update the existing two-button tests. Ensure all new tests
    pass and that no existing tests fail.
+   **Completed 2026-12-11**: specs 08 and 04 flipped to `proposed`,
+   amended in place, and given their appended Amendment stages (spec 08
+   stage 14, spec 04 stage 15 - both docs stay `proposed` until their
+   amendment code fully lands, per the Amendments section above). Code:
+   `ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN = 4`,
+   `TACTICAL_MODE_B_LABEL`, the `title_screen.tactical_mode_b` key in
+   en-us and de, and the third Title Screen button above Options. The
+   dispatch entry is deliberately absent (stage 3). Tests: title-screen
+   count/order/label/click pins updated to three buttons, the new
+   `TestTitleScreenTacticalModeBButton` class, the enum pin extended to
+   four members, and `tests/test_language_resources.py` now parametrizes
+   the key-resolution pin over both shipped language files. Full suite
+   green at 1627 tests.
 2. **The flight model.** Create the `dtd/tactical/` package with
    `world.py`: `ShipFlightProfile`, `ShipState`, `FlightIntent`,
    `step_ship`, `wrap_position`, and the initial-state factory, plus all

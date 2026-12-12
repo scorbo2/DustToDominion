@@ -288,6 +288,14 @@ STARFIELD_MIN_BRIGHTNESS = 0
 STARFIELD_MAX_BRIGHTNESS = 192
 STARFIELD_BRIGHTNESS_STEP = 1
 
+# --- Tactical modes (spec 18) ----------------------------------------------
+#: Language key for the Title Screen's temporary Tactical Mode B button
+#: (spec 08: Buttons and options, as amended by spec 18). The button is
+#: explicitly temporary: it jumps straight into the first playable tactical
+#: mode until a follow-up spec gives the player options and a ship choice
+#: before launch.
+TACTICAL_MODE_B_LABEL = "title_screen.tactical_mode_b"
+
 # --- Theme and font sentinels (spec 04, as amended by spec 08) ----------
 #: The config value that explicitly means "use the built-in default theme"
 #: (spec 04: Configuration). ``Theme.get_theme_resource_id`` reports this
