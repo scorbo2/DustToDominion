@@ -1,6 +1,6 @@
 ---
 description: Describes the game's title screen and the game's screen-handling in general.
-status: proposed
+status: active
 ---
 
 # Title Screen
@@ -225,9 +225,7 @@ corresponding Screen instance. (Added 2026-10-14 per spec 13.)
 *Amended 2026-12-11 per spec 18 (Tactical modes): the dispatch table gains an entry
 mapping `SHOW_TACTICAL_MODE_B_SCREEN` to a factory that constructs a fresh
 `TacticalScreen` (spec 18: Screen integration and lifecycle), mirroring every
-existing factory. That entry lands under spec 18's dev plan stage 3; until then,
-clicking the Tactical Mode B button rides the loop's existing unhandled-action log
-path - a known, accepted interim state, not a bug to fix.*
+existing factory.*
 
 The main loop invokes `stop_music()` on any screen transition. Each screen class is
 responsible for starting its own music (amended 2026-10-14 per spec 13); stopping it on
@@ -268,7 +266,7 @@ New tests specifically for Title Screen behavior (these stay in this doc):
 - Clicking the Options button triggers a transition to the Options screen. (Added 2026-10-14 per spec 13.)
 - Clicking the Tactical Mode B button records the `SHOW_TACTICAL_MODE_B_SCREEN` transition. (Added 2026-12-11 per spec 18.)
 - The `ScreenAction` enum defines `SHOW_TACTICAL_MODE_B_SCREEN = 4` alongside QUIT and the two spec 13 members (base-class enum test). (Added 2026-12-11 per spec 18.)
-- The dispatch table maps `SHOW_TACTICAL_MODE_B_SCREEN` to a factory that builds a fresh `TacticalScreen` (main-loop tests). (Added 2026-12-11 per spec 18; the test lands with spec 18 dev plan stage 3, when the dispatch entry itself lands.)
+- The dispatch table maps `SHOW_TACTICAL_MODE_B_SCREEN` to a factory that builds a fresh `TacticalScreen` (main-loop tests). (Added 2026-12-11 per spec 18.)
 - A new Theme object is created from config before each screen transition. (Added 2026-10-14 per spec 13.)
 - An "Exit Game" button is centered in the lower half of the screen.
 - Clicking the "Exit Game" button triggers a screen transition to exit the game.
@@ -406,4 +404,12 @@ staged implementation plan is suggested (each stage should include tests):
      Testing section above (the dispatch-wiring test arrives with spec 18
      stage 3). Once the dispatch entry lands and the full suite passes,
      flip this document back to `active` status.
+     **Completed 2026-12-11**: landed under spec 18 dev plan stage 3 -
+     the dispatch-table entry maps `SHOW_TACTICAL_MODE_B_SCREEN` to
+     `_make_tactical_screen`, which constructs a fresh `TacticalScreen`
+     with a Theme from the latest config, mirroring every existing
+     factory. Pinned by the main-loop round-trip tests in
+     `tests/test_main.py` (fake screen classes per spec 18: Amendments
+     and integration) and the direct factory test. Doc flipped back to
+     `active`; full suite green at 1680 tests.
 

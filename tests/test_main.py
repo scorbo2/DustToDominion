@@ -630,6 +630,221 @@ class TestRun:
         )
         assert payload["language"] == "de-at"
 
+    def test_should_transitionToFreshTacticalScreen_andBack_toTitle_onTacticalModeBAction_andStopMusicOnBothTransitions(
+        self,
+        bootstrapped_persistence: Path,
+        synthesized_project: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # GIVEN spies on the AudioManager methods the screens and the
+        # loop call (spec 18: Amendments and integration - the Title-
+        # to-tactical pair honors the same music precedent as every
+        # other transition):
+        calls: list[str] = []
+        real_play = audio.AudioManager.play_music_first_match
+        real_stop = audio.AudioManager.stop_music
+
+        def spy_play(self, ids):
+            calls.append(f"play:{tuple(ids)}")
+            return real_play(self, ids)
+
+        def spy_stop(self):
+            calls.append("stop")
+            return real_stop(self)
+
+        monkeypatch.setattr(audio.AudioManager, "play_music_first_match", spy_play)
+        monkeypatch.setattr(audio.AudioManager, "stop_music", spy_stop)
+
+        # AND screen classes that record every instantiation and drive
+        # the round trip: the first Title screen requests Mode B on its
+        # first handle() call - standing in for the temporary button
+        # click whose own wiring is pinned in test_title_screen.py -
+        # and a FAKE screen class stands in for TacticalScreen on the
+        # far side (spec 18: Amendments and integration): this test's
+        # job is dispatch wiring and the music precedent, not the
+        # screen's own behavior (pinned in test_tactical_screen.py):
+        created_screens: list[str] = []
+        real_title_screen = app_main.TitleScreen
+        title_handle_calls = 0
+        tactical_handle_calls = 0
+
+        class TransitioningTitleScreen(real_title_screen):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                created_screens.append("title")
+
+            def handle(self, events):
+                nonlocal title_handle_calls
+                title_handle_calls += 1
+                if title_handle_calls == 1:
+                    return ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN
+                return super().handle(events)
+
+        class StubTacticalScreen(app_main.Screen):
+            def __init__(self, *args, **kwargs):
+                super().__init__()
+                created_screens.append("tactical")
+
+            def handle(self, events):
+                nonlocal tactical_handle_calls
+                tactical_handle_calls += 1
+                if tactical_handle_calls == 1:
+                    return ScreenAction.SHOW_TITLE_SCREEN
+                return None
+
+        monkeypatch.setattr(app_main, "TitleScreen", TransitioningTitleScreen)
+        monkeypatch.setattr(app_main, "TacticalScreen", StubTacticalScreen)
+
+        # AND a QUIT event posted on the third pump, after the round
+        # trip has completed:
+        pump_count = 0
+        real_event_get = pygame.event.get
+
+        def event_get(*args, **kwargs):
+            nonlocal pump_count
+            pump_count += 1
+            if pump_count == 3:
+                pygame.event.post(pygame.event.Event(pygame.QUIT))
+            return real_event_get(*args, **kwargs)
+
+        monkeypatch.setattr(pygame.event, "get", event_get)
+
+        # WHEN run() executes,
+        exit_code = app_main.run()
+
+        # THEN the loop dispatched the round trip through the dispatch
+        # table (spec 08: Integration, as amended by spec 18): startup
+        # Title screen, a brand-new tactical screen instance, and a
+        # brand-new second TitleScreen,
+        assert exit_code == 0
+        assert created_screens == ["title", "tactical", "title"]
+        # ...every screen started its own music in its constructor -
+        # the stub requests none (spec 18: Audio) - the loop stopped
+        # the music on BOTH transitions (title->tactical and
+        # tactical->title; the second stop is a no-op on a silent
+        # screen, but the precedent is the loop's, not the screen's),
+        # and the finally-block stop covers the loop exit:
+        title_play = f"play:{tuple(game_constants.TITLE_SCREEN_MUSIC_IDS)}"
+        assert calls == [title_play, "stop", "stop", title_play, "stop"]
+
+    def test_when_screenRequestsTacticalModeB_shouldBuildTheScreenWithAFreshThemeFromLatestConfig(
+        self,
+        bootstrapped_persistence: Path,
+        synthesized_project: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # GIVEN spies recording every config load and Theme build, in
+        # order (spec 08: Integration, as amended by spec 18 - the same
+        # fresh-Theme-before-every-screen contract the Options
+        # transition pinned):
+        order: list[str] = []
+        real_load = app_main.game_config.load_game_config
+
+        def spy_load():
+            order.append("config")
+            return real_load()
+
+        monkeypatch.setattr(app_main.game_config, "load_game_config", spy_load)
+
+        real_theme = app_main.Theme
+
+        def spy_theme(theme_value: str, font_value: str, loader) -> app_main.Theme:
+            order.append("theme")
+            return real_theme(theme_value, font_value, loader)
+
+        monkeypatch.setattr(app_main, "Theme", spy_theme)
+
+        # AND a TitleScreen that requests Mode B on its first
+        # handle() call, and a fake screen class standing in for
+        # TacticalScreen that records the Theme it was constructed
+        # with (spec 18: Amendments and integration - fake screen
+        # classes, not the real one):
+        handle_calls = 0
+        real_title_screen = app_main.TitleScreen
+        received_themes: list = []
+
+        class TransitioningTitleScreen(real_title_screen):
+            def handle(self, events):
+                nonlocal handle_calls
+                handle_calls += 1
+                if handle_calls == 1:
+                    return ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN
+                return super().handle(events)
+
+        class RecordingTacticalStub(app_main.Screen):
+            def __init__(self, theme, loader, *args, **kwargs):
+                super().__init__()
+                received_themes.append(theme)
+
+            def handle(self, events):
+                return None
+
+        monkeypatch.setattr(app_main, "TitleScreen", TransitioningTitleScreen)
+        monkeypatch.setattr(app_main, "TacticalScreen", RecordingTacticalStub)
+
+        # AND a QUIT event posted on the SECOND pump, so the loop exits
+        # after the transition has completed:
+        pump_count = 0
+        real_event_get = pygame.event.get
+
+        def event_get(*args, **kwargs):
+            nonlocal pump_count
+            pump_count += 1
+            if pump_count == 2:
+                pygame.event.post(pygame.event.Event(pygame.QUIT))
+            return real_event_get(*args, **kwargs)
+
+        monkeypatch.setattr(pygame.event, "get", event_get)
+
+        # WHEN run() executes,
+        exit_code = app_main.run()
+
+        # THEN the transition's screen got its Theme built from a
+        # config load immediately before construction - the startup
+        # Title (config, config, theme: run()'s own load plus the
+        # screen creation) and the tactical transition (config, theme)
+        # in order (spec 08: Integration, as amended by spec 18):
+        assert exit_code == 0
+        assert order == ["config", "config", "theme", "config", "theme"]
+        # ...and the constructed screen received a real Theme object:
+        assert len(received_themes) == 1
+        assert isinstance(received_themes[0], real_theme)
+
+    def test_createScreen_withTacticalModeBAction_shouldBuildAFreshRealTacticalScreen(
+        self,
+        bootstrapped_persistence: Path,
+        synthesized_project: Path,
+    ) -> None:
+        # GIVEN the dispatch table as wired (spec 18: Amendment 1 -
+        # the entry stage 1 deliberately deferred until the screen
+        # existed),
+        assert (
+            ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN
+            in app_main._SCREEN_FACTORIES
+        )
+
+        # WHEN _create_screen builds the screen the action maps to -
+        # twice, with the same shared loader,
+        loader = resource_loader.ResourceLoader()
+        first = app_main._create_screen(
+            ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN, loader
+        )
+        second = app_main._create_screen(
+            ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN, loader
+        )
+
+        # THEN it is a REAL TacticalScreen - the class the factory
+        # constructs (the loop tests above stub it precisely so they
+        # can observe construction; this test pins the real wiring),
+        assert isinstance(first, app_main.TacticalScreen)
+        # ...a brand-new instance on every transition (spec 08:
+        # Integration),
+        assert first is not second
+        # ...carrying a Theme built from the latest config and the
+        # shared loader (spec 13 pattern):
+        assert isinstance(first._theme, app_main.Theme)
+        assert first._resource_loader is loader
+
     def test_when_screenRequestsUndispatchedAction_shouldLogErrorAndKeepRenderingFrames(
         self,
         bootstrapped_persistence: Path,

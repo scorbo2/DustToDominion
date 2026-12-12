@@ -853,6 +853,20 @@ column geometry are updated, not deleted.
    appended Amendment stage complete. Manual
    smoke check: `python main.py`, enter Mode B from the Title Screen,
    fly, wrap, ESC back out, F11 mid-flight.
+   **Completed 2026-12-11**: `dtd/tactical/screen.py` landed -
+   `TacticalScreen` with held-key tracking decoded into `FlightIntent`,
+   starfield lifecycle (injected rng), sprite resolution with the
+   fallback triangle, ESC wiring, per-draw scale - plus the approved
+   refactor: `PLAYER_SHIP_PROFILE` assembled once from the PLAYER_SHIP_*
+   constants and shared with the tests. `_make_tactical_screen` and the
+   dispatch-table entry landed in `main.py`. The 15-test TacticalScreen
+   list and the 3 main-loop integration tests landed. Spec 08 flipped
+   back to `active` with its stage 14 marked complete. The manual smoke
+   check was run headlessly (dummy SDL drivers - no display available):
+   real loop, real button click into Mode B, thrust, a seam wrap at
+   step 79, F11 mid-flight (the dummy display exercised the spec 02
+   fullscreen-unavailable fallback), coast, ESC back to a fresh Title
+   Screen, clean exit. Full suite green at 1680 tests.
 4. **Verification pass.** Do all tests pass? Are all acceptance
    criteria met? Flip this document to "active" status and remove the
    "Amendments to previous spec docs" section (per docs/README.md: the

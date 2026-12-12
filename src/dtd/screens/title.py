@@ -198,8 +198,6 @@ class TitleScreen(Screen):
     def _request_tactical_mode_b(self) -> None:
         """Record the Tactical Mode B intent for the base-class
         ``handle`` (spec 08, as amended by spec 18: Tactical modes).
-        The dispatch entry that consumes the action lands under spec 18
-        dev plan stage 3; until then the main loop logs it as an
-        unhandled action - the accepted interim state (spec 18:
-        Amendment 1 staging note)."""
+        The dispatch entry that consumes the action constructs a fresh
+        ``TacticalScreen`` (spec 18: Screen integration and lifecycle)."""
         self._pending_action = ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN

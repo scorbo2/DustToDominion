@@ -550,9 +550,10 @@ class TestTitleScreenOptionsButton:
 class TestTitleScreenTacticalModeBButton:
     """The Tactical Mode B button added by the spec 18 amendment: the
     first of three Buttons in the column, and a click that records the
-    transition into Mode B. The button is explicitly temporary (spec 18:
-    Amendment 1); the dispatch entry that consumes the action lands with
-    spec 18 dev plan stage 3."""
+    transition into Mode B. The button is explicitly temporary (spec
+    18: Amendment 1); the dispatch entry that consumes the action
+    constructs the fresh ``TacticalScreen`` (spec 18: Screen
+    integration and lifecycle)."""
 
     def test_constructor_shouldAddTacticalModeBButton_aboveTheOptionsButton(
         self, font_ready: None
