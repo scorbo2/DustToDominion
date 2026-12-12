@@ -1,6 +1,6 @@
 ---
 description: Specifies the shared tactical-mode simulation contract and Mode B, the first playable tactical mode - screen-wrap arcade flight in a fixed design-space world.
-status: proposed
+status: active
 ---
 
 # Tactical modes
@@ -18,8 +18,8 @@ completely separate, but they share a common simulation code base that
 can drive either mode.
 
 **Scope of this doc:** the shared simulation contract (world units, tick
-model, flight model, entity seam) plus **Mode B**, the first mode to be
-implemented. Mode B is the small-screen arcade mode: the world is exactly
+model, flight model, entity seam) plus **Mode B**, the first mode implemented
+here. Mode B is the small-screen arcade mode: the world is exactly
 one fixed design-space rectangle, the ship wraps around all edges, and
 the camera never moves.
 
@@ -54,100 +54,6 @@ wherever possible, so a future rename is an amendment, not a migration.
 ## Additional dependencies
 
 None.
-
-## Amendments to previous spec docs
-
-Per docs/README.md, stage 1 of the Dev plan below implements these
-amendments. Each amended doc is flipped to `proposed`, updated in
-place, and given a new dated Dev-plan stage recording the amendment,
-then flipped back to `active` once that stage's code lands and the
-full suite passes (the README's "Amending directly" flow - chosen over
-retaining the current status, so an amended doc never claims behavior
-the code does not yet have). Spec 04's row becomes truthful when the
-constants land (Dev plan stage 2); spec 08's last piece - the dispatch
-entry - lands in Dev plan stage 3.
-
-### Amendment 1: spec 08 (Title Screen) - a temporary Mode B entry button
-
-**What must change:**
-
-- The Title Screen menu gains a third Button widget, placed above the
-  Options button (Options stays above Exit Game):
-  - Labeled from the language key `title_screen.tactical_mode_b`
-    (constant `TACTICAL_MODE_B_LABEL`; spec 16 key resolution).
-  - On click, it records `ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN`.
-  - Same widget geometry as the other menu options
-    (`MENU_OPTION_WIDTH` x `MENU_OPTION_HEIGHT`, border
-    `MENU_OPTION_BORDER_WIDTH`, spacing `MENU_OPTION_SPACING`); the
-    existing centered-column layout already scales to any button count.
-- `ScreenAction` (src/dtd/screens/base.py, specified in spec 08) gains
-  the member `SHOW_TACTICAL_MODE_B_SCREEN = 4`.
-- The main-loop dispatch table (spec 08: Integration with the main game
-  loop, as amended by spec 13) gains an entry mapping
-  `SHOW_TACTICAL_MODE_B_SCREEN` to a factory that constructs a fresh
-  `TacticalScreen` (this doc: Screen integration) with a Theme built
-  from the latest config, mirroring every existing factory.
-- Spec 08's "This spec currently defines two menu options" wording is
-  amended to three, citing this doc.
-
-**Why:** Mode B is the first playable slice of the tactical modes, and
-it needs an entry point that exists today. This button is explicitly
-temporary: the eventual flow gives the player options and a ship choice
-before launch (a follow-up spec), but for development and playtesting
-the button jumps straight into Mode B.
-
-**New tests:** the Amendment bullets under Testing (title screen button
-count/order/label/click, enum member, dispatch wiring, language keys).
-
-**Staging note:** the dispatch entry cannot be added until
-`TacticalScreen` exists (Dev plan stage 3). Between stages 1 and 3,
-clicking the button exercises the main loop's existing "unhandled
-ScreenAction" log path - a known, accepted interim state, not a bug to
-fix.
-
-### Amendment 2: spec 04 (Core UI Resources) - ship sprite resource id
-
-**What must change:** the Core UI Resources table in spec 04 gains one
-row:
-
-| Constant name | Constant value | Purpose |
-| --- | --- | --- |
-| `PLAYER_SHIP_IMAGE_ID` | `"ships/player/player.png"` | Ship sprite resource ID the tactical modes need for the MVP player ship (spec 18). |
-
-This key is temporary, for testing of the v1 tactical mode.
-It will be removed once ship loading lands.
-
-The table is the project's canonical resource-id registry, and this doc
-must reference the id by constant name, never by raw string.
-
-**Why:** the tactical screen needs a ship sprite, and spec 03's
-resource-prefix registry reserves `graphics/` for "non-NPC and non-ship
-graphics" and `ships/` for ship resources; `SHIP_RESOURCE_ID_PREFIX`
-is the code's spelling of that reservation, and `PLAYER_SHIP_IMAGE_ID`
-composes from it the way the existing screen-background ids compose
-from `IMAGE_RESOURCE_ID_PREFIX`. The on-disk
-structure is provisional: `ships/<name>/<name>.png` colocates sprite and
-sidecar exactly as spec 15's example does (`resources/ships/viper/viper.png`),
-so art created with the ship editor drops straight into the future ship
-loader. The future ship-loading doc confirms or amends the structure;
-this row does not preempt it.
-
-PNG only, deliberately: unlike the spec 04 screen-background pattern,
-this id has no `.jpg`/`.jpeg` candidates and is a single string, not a
-tuple - JPEG carries no alpha channel, and a ship sprite needs
-transparency.
-
-**New tests:** a constants pin that `PLAYER_SHIP_IMAGE_ID` is composed
-from `SHIP_RESOURCE_ID_PREFIX` (the spec 03 conformance pattern), plus
-the sprite-resolution tests under Testing.
-
-### Language keys (spec 16)
-
-New key, added to both shipped language resources:
-
-- `title_screen.tactical_mode_b`:
-  - en-us: `"Tactical Mode B"`
-  - de: `"Taktischer Modus B"`
 
 ## Configuration
 
@@ -658,8 +564,10 @@ column geometry are updated, not deleted.
 - `ShipFlightProfile` and `FlightIntent` are frozen: field assignment
   raises.
 - Constants pin: the placeholder profile values reproduce the target
-  numbers (0.3 / 8.0 / 5.0 / 0.98 / 0.05), and
-  `PLAYER_SHIP_IMAGE_ID` is composed from `SHIP_RESOURCE_ID_PREFIX`.
+  numbers (0.3 / 8.0 / 5.0 / 0.98 / 0.05). The
+  `PLAYER_SHIP_IMAGE_ID` prefix-composition pin lives in spec 04's
+  Testing section (the resource registry is spec 04's to own), in the
+  same test module.
 
 ### TacticalScreen (pygame, dummy drivers)
 
@@ -699,28 +607,22 @@ column geometry are updated, not deleted.
 - The constructor requests no music playback (spy on the audio
   manager): the deferral is real, not accidental silence.
 
-### Amendments and integration
+### Integration
 
-- The Title Screen constructs exactly three Buttons, in order:
-  Tactical Mode B, Options, Exit Game (updates the existing
-  two-button/count tests); the column re-centers for three options
-  (existing geometry test updated).
-- The new button's label resolves from `title_screen.tactical_mode_b`
-  under en-us and de. Note: `tests/test_language_resources.py` pins
-  the shipped en-us resource only today, so this amendment adds the de
-  coverage (a new test or parametrization over both shipped files),
-  and `TACTICAL_MODE_B_LABEL` must join that file's
-  `UI_TEXT_CONSTANT_NAMES` tuple in the same change that adds the key
-  (the file's own stated convention).
-- Clicking the new button makes `handle()` return
-  `SHOW_TACTICAL_MODE_B_SCREEN`; clicking elsewhere returns no action.
-- `ScreenAction` has `SHOW_TACTICAL_MODE_B_SCREEN = 4` (base-class
-  enum test).
-- The dispatch table maps the new action; `_create_screen` builds a
-  `TacticalScreen` with a Theme from the latest config and the shared
-  loader (main-loop tests).
+The amendment-side tests - the Title Screen's three Buttons (count,
+order, label, click), the `ScreenAction` member, and the
+`PLAYER_SHIP_IMAGE_ID` prefix composition - live in the Testing
+sections of the docs they amend (specs 08 and 04). What remains here
+is the integration of the new screen with the main loop:
+
+- The dispatch table maps `SHOW_TACTICAL_MODE_B_SCREEN`:
+  `_create_screen` builds a real `TacticalScreen` with a Theme from
+  the latest config and the shared loader - a brand-new instance on
+  every transition (spec 18: Screen integration and lifecycle) -
+  pinned by a direct factory test.
 - Title-to-tactical transition stops the Title Screen's music (the
-  existing loop precedent, pinned for the new pair).
+  existing loop precedent, pinned for the new pair); the tactical
+  screen requests no music of its own (Audio above).
 - Tactical-to-title (ESC) constructs a fresh TitleScreen whose music
   restarts: pinned as a round trip through the real loop using fake
   screen classes - the existing main-loop pattern (tests/test_main.py's
@@ -729,6 +631,11 @@ column geometry are updated, not deleted.
   loop test's job is dispatch wiring and the music stop/restart
   precedent; `TacticalScreen`'s own behavior is pinned in
   tests/test_tactical_screen.py.
+- The key-resolution pin in `tests/test_language_resources.py` covers
+  every shipped language resource (the de coverage arrived with this
+  doc's key), and every UI-text constant joins that file's
+  `UI_TEXT_CONSTANT_NAMES` tuple in the same change that adds its key
+  (the file's own stated convention).
 
 ## Acceptance criteria
 
@@ -872,4 +779,14 @@ column geometry are updated, not deleted.
    "Amendments to previous spec docs" section (per docs/README.md: the
    section is removed from the amending document once its amendments
    are carried out).
+   **Completed 2026-12-11**: full suite green at 1680 tests; all eight
+   acceptance criteria verified - including the dropped-sprite path
+   end-to-end against the real loader (the 96x96 test sprite resolves
+   by constant) and the F11 criterion through the screen's
+   scale-per-draw invariant plus the headless smoke check's
+   mode-switch attempt. This document flipped to `active`, the prose
+   checked for stale proposal wording, and the "Amendments to previous
+   spec docs" section removed - its amendment-test descriptions now
+   live in the Testing sections of specs 08 and 04, per
+   docs/README.md.
    
