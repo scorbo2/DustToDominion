@@ -5,5 +5,5 @@ __pycache__/
 resources/audio/ui/
 tools/npc_generator.json
 resources/npc/
-resources/ships/player/player.png
+resources/ships/player/
 
