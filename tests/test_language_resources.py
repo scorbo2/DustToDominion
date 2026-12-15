@@ -1,5 +1,5 @@
-"""Tests for the shipped ``en-us`` language resource and the key
-constants that reference it (spec 16: Language support).
+"""Tests for the shipped language resources and the key constants that
+reference them (spec 16: Language support).
 
 Spec 16 moved every user-facing UI string out of ``game_constants.py``
 and into ``resources/languages/en-us.json``; the constants now hold
@@ -7,8 +7,12 @@ dotted lookup keys instead of display text. These tests are the
 canaries for that contract: a constant pointing at a key that never
 shipped (or still holding raw display text with no period) would make
 the game show the raw key on screen with nothing in the suite to
-notice. The lookup, fallback, and caching behaviour of the
-LanguageManager itself is covered separately in its own tests.
+notice. Since the spec 18 amendment (2026-12-11) the resolution pin
+covers EVERY shipped language file, not just the en-us default: a key
+that lands in en-us and is forgotten in de would otherwise surface as
+a silent en-us fallback in German with nothing in the suite to notice.
+The lookup, fallback, and caching behaviour of the LanguageManager
+itself is covered separately in its own tests.
 """
 from __future__ import annotations
 
@@ -22,17 +26,29 @@ from dtd import game_constants, language
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SHIPPED_EN_US_RESOURCE = PROJECT_ROOT / "resources" / "languages" / "en-us.json"
+SHIPPED_DE_RESOURCE = PROJECT_ROOT / "resources" / "languages" / "de.json"
+
+#: Every shipped language resource the key-resolution pin covers
+#: (added 2026-12-11 per spec 18: Tactical modes - the de resource was
+#: historically unpinned, see the module docstring).
+SHIPPED_LANGUAGE_RESOURCES: tuple[Path, ...] = (
+    SHIPPED_EN_US_RESOURCE,
+    SHIPPED_DE_RESOURCE,
+)
 
 #: The names (not the values) of every ``game_constants`` UI-text
 #: constant whose value is a language key that must resolve against
-#: the shipped ``en-us`` resource (spec 13: New constants, as amended
-#: by spec 16). Looked up by name so renaming or deleting a constant
-#: fails loudly here instead of silently shrinking the checked set.
-#: A NEW UI-text constant joins this tuple in the same change that
-#: adds its key to ``en-us.json`` - never later.
+#: every shipped language resource (spec 13: New constants, as amended
+#: by spec 16 and by spec 18). Looked up by name so renaming or
+#: deleting a constant fails loudly here instead of silently shrinking
+#: the checked set.
+#: A NEW UI-text constant joins this tuple in the same change that adds
+#: its key to EVERY shipped language resource (``en-us.json`` and
+#: ``de.json``) - never later.
 UI_TEXT_CONSTANT_NAMES: tuple[str, ...] = (
     "WINDOW_TITLE",
     "TITLE_SCREEN_TITLE_TEXT",
+    "TACTICAL_MODE_B_LABEL",
     "OPTIONS_LABEL",
     "OPTIONS_LABEL_BACK",
     "OPTIONS_LABEL_AUDIO_OPTIONS",
@@ -67,6 +83,9 @@ def _shipped_en_us() -> dict[str, Any]:
 class TestShippedEnUsLanguageResource:
     """The shipped default language resource must be valid and complete
     for every key the code knows about (spec 16: Default language).
+    The key-resolution pin covers every shipped language resource
+    (added 2026-12-11 per spec 18); the remaining tests here are
+    en-us-specific by nature.
     """
 
     def test_shippedEnUsResource_shouldParseAsJsonObject(self) -> None:
@@ -78,23 +97,28 @@ class TestShippedEnUsLanguageResource:
         decoded = _shipped_en_us()
         assert isinstance(decoded, dict)
 
+    @pytest.mark.parametrize(
+        "resource_path", SHIPPED_LANGUAGE_RESOURCES, ids=["en-us", "de"]
+    )
     @pytest.mark.parametrize("constant_name", UI_TEXT_CONSTANT_NAMES)
-    def test_constantKey_withShippedEnUsResource_shouldResolveToNonEmptyString(
-        self, constant_name: str
+    def test_constantKey_withShippedLanguageResource_shouldResolveToNonEmptyString(
+        self, constant_name: str, resource_path: Path
     ) -> None:
-        # GIVEN the shipped en-us resource and the key held by one of
+        # GIVEN a shipped language resource and the key held by one of
         # the named game_constants UI-text constants:
         key = getattr(game_constants, constant_name)
-        decoded = _shipped_en_us()
+        decoded = json.loads(resource_path.read_text(encoding="utf-8"))
 
         # THEN the constant holds a dotted key (not leftover display
-        # text) and that key resolves to a non-empty string, or the UI
-        # would render the raw key where a label belongs:
+        # text) and that key resolves to a non-empty string in EVERY
+        # shipped language, or the UI would render the raw key where a
+        # label belongs (or an unwanted fallback in the languages that
+        # were forgotten):
         assert "." in key, f"game_constants.{constant_name} holds no dotted language key: {key!r}"
         value = _resolve_dotted_key(decoded, key)
         assert value is not None, (
             f"game_constants.{constant_name} -> {key!r} has no string entry "
-            f"in {SHIPPED_EN_US_RESOURCE}"
+            f"in {resource_path}"
         )
         assert value != "", (
             f"game_constants.{constant_name} -> {key!r} resolves to an empty string"

@@ -8,7 +8,8 @@
   "title_screen": {
     "title": "Dust to Dominion",
     "options": "Options",
-    "exit": "Exit Game"
+    "exit": "Exit Game",
+    "tactical_mode_b": "Tactical Mode B"
   },
   "options": {
     "back": "< Back",

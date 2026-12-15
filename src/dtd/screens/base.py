@@ -25,15 +25,18 @@ import pygame
 class ScreenAction(Enum):
     """A screen's intent, communicated to the main loop (spec 08).
 
-    ``QUIT`` ends the game loop; the ``SHOW_*`` members (added by spec 13)
-    request a transition to the named screen. The main loop stops the
-    outgoing screen's music on any transition and constructs a fresh
-    instance of the requested screen via its dispatch table.
+    ``QUIT`` ends the game loop; the ``SHOW_*`` members (added by spec 13,
+    extended by spec 18) request a transition to the named screen. The main
+    loop stops the outgoing screen's music on any transition and constructs
+    a fresh instance of the requested screen via its dispatch table.
     """
 
     QUIT = 1
     SHOW_TITLE_SCREEN = 2
     SHOW_OPTIONS_SCREEN = 3
+    #: Title Screen's temporary entry into Mode B (spec 08: Buttons and
+    #: options, as amended by spec 18: Tactical modes).
+    SHOW_TACTICAL_MODE_B_SCREEN = 4
 
 
 class Screen:

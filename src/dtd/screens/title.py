@@ -2,7 +2,8 @@
 
 Background handling (the shared ``Background`` helper: background image
 if one resolves, random starfield otherwise), the title display, and
-the menu column - the Options button above the Exit Game button. The
+the menu column - the temporary Tactical Mode B button (spec 18) above
+the Options button above the Exit Game button. The
 font/theme ChoiceLists that were temporarily hosted here for manual
 testing have moved to the Options screen (spec 08, as amended by
 spec 13): the Theme this screen receives is built by main from the
@@ -135,14 +136,23 @@ class TitleScreen(Screen):
 
     def _build_menu(self) -> None:
         """Create and register the menu options (spec 08: Buttons and
-        options, as amended by spec 13): the Options button above the
-        Exit Game button, in one centered vertical column.
+        options, as amended by specs 13 and 18): the Tactical Mode B
+        button above the Options button above the Exit Game button, in
+        one centered vertical column.
         """
         option_rect = pygame.Rect(
             0,
             0,
             game_constants.MENU_OPTION_WIDTH,
             game_constants.MENU_OPTION_HEIGHT,
+        )
+        tactical_mode_b = Button(
+            option_rect.copy(),
+            text=get_language_manager().get_string(
+                game_constants.TACTICAL_MODE_B_LABEL
+            ),
+            border_width=game_constants.MENU_OPTION_BORDER_WIDTH,
+            on_click=self._request_tactical_mode_b,
         )
         options_button = Button(
             option_rect.copy(),
@@ -156,7 +166,7 @@ class TitleScreen(Screen):
             border_width=game_constants.MENU_OPTION_BORDER_WIDTH,
             on_click=self._request_quit,
         )
-        options = [options_button, exit_game]
+        options = [tactical_mode_b, options_button, exit_game]
         self._layout_as_centered_column(options)
         self._ui.widgets.extend(options)
 
@@ -184,3 +194,10 @@ class TitleScreen(Screen):
         """Record the Options intent for the base-class ``handle``
         (spec 08, as amended by spec 13)."""
         self._pending_action = ScreenAction.SHOW_OPTIONS_SCREEN
+
+    def _request_tactical_mode_b(self) -> None:
+        """Record the Tactical Mode B intent for the base-class
+        ``handle`` (spec 08, as amended by spec 18: Tactical modes).
+        The dispatch entry that consumes the action constructs a fresh
+        ``TacticalScreen`` (spec 18: Screen integration and lifecycle)."""
+        self._pending_action = ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN

@@ -47,6 +47,7 @@ from dtd.resource_loader import ResourceLoader
 from dtd.screens.base import Screen, ScreenAction
 from dtd.screens.options import OptionsScreen
 from dtd.screens.title import TitleScreen
+from dtd.tactical.screen import TacticalScreen
 from dtd.ui import Theme
 
 
@@ -152,6 +153,14 @@ def _make_options_screen(config: GameConfig, loader: ResourceLoader) -> Screen:
     return OptionsScreen(Theme(config.theme, config.font, loader), loader)
 
 
+def _make_tactical_screen(config: GameConfig, loader: ResourceLoader) -> Screen:
+    """Factory: a fresh TacticalScreen with a Theme from the given config
+    (spec 08: Integration, as amended by spec 18). A brand-new screen
+    instance is constructed on every transition, exactly like every
+    existing screen - Mode B has no persistence and no "resume"."""
+    return TacticalScreen(Theme(config.theme, config.font, loader), loader)
+
+
 #: Transition dispatch table (spec 08: Integration, as amended by spec 13):
 #: each SHOW_* ScreenAction maps to the factory that constructs a brand-new
 #: instance of that screen. The startup screen goes through the same table,
@@ -164,6 +173,7 @@ _SCREEN_FACTORIES: Final[
 ] = {
     ScreenAction.SHOW_TITLE_SCREEN: _make_title_screen,
     ScreenAction.SHOW_OPTIONS_SCREEN: _make_options_screen,
+    ScreenAction.SHOW_TACTICAL_MODE_B_SCREEN: _make_tactical_screen,
 }
 
 
