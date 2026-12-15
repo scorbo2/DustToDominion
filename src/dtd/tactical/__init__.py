@@ -2,5 +2,5 @@
 
 The mode-neutral flight contract lives in ``dtd.tactical.world``: pure,
 pygame-free functions that any tactical mode drives. The Mode B screen
-(``dtd.tactical.screen``) arrives with a later spec 18 dev stage.
+(``dtd.tactical.screen``) implements Mode B via ``TacticalScreen``.
 """
